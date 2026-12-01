@@ -184,11 +184,14 @@ transitions: "varied"
 
 # --- Research + topic memory (Phase 2, all $0 / key-less) ---
 # research_enabled: pull verified Wikipedia/Wikidata facts + real sources
-#   into the KNOWN tier and shock hook (opt-in; needs network).
+#   into the KNOWN tier and shock hook. ON by default: with it off the
+#   daily run ships the HISTORY_SOURCES_PLACEHOLDER and the QA accuracy
+#   gate blocks upload (run #32). Network failure is non-fatal — the
+#   placeholder stays and QA still blocks, never a silent pass.
 # research_llm_tier: template (default, offline) | local | api (LLM_API_KEY).
 # topic_memory: skip topics already covered in the last topic_memory_days.
 # trend_velocity: score trends by views-per-day velocity + recency decay.
-research_enabled: false
+research_enabled: true
 research_language: "en"
 research_llm_tier: "template"
 topic_memory: true

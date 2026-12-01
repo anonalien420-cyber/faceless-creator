@@ -78,10 +78,50 @@ def _norm(text):
     return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
+def normalize_candidate_sources(sources):
+    """Normalize manual-candidate sources to [{title, url, no_public_url}].
+
+    Same rules as seo.normalize_sources(): dicts and plain strings are
+    accepted, placeholder entries are dropped entirely, and a URL is
+    never invented (a title with no URL is flagged no_public_url).
+    Returns [] when the candidate supplied no real sources — callers
+    must then fall back to research or keep the script placeholder
+    (which the QA gate blocks), never invent a source here.
+    """
+    normalized = []
+    for entry in sources or []:
+        if isinstance(entry, dict):
+            title = (entry.get("title") or "").strip()
+            url = (entry.get("url") or "").strip() or None
+            if not title and not url:
+                continue
+            if any(m.lower() in (title or "").lower()
+                   for m in ("do NOT publish", "placeholder")):
+                continue
+            normalized.append({
+                "title": title or url,
+                "url": url,
+                "no_public_url": bool(entry.get("no_public_url")) or url is None,
+            })
+        else:
+            text = str(entry).strip()
+            if not text or any(m.lower() in text.lower()
+                               for m in ("do NOT publish", "placeholder")):
+                continue
+            if text.startswith("http"):
+                normalized.append({"title": text, "url": text,
+                                   "no_public_url": False})
+            else:
+                normalized.append({"title": text, "url": None,
+                                   "no_public_url": True})
+    return normalized
+
+
 def base_entry(source, title, topic="", channel="", url="", published="",
                engagement=None, engagement_label="", demand_signal="",
                verified=False, flag="", trending_audio="", audio_genre="",
-               audio_tempo_bpm=None, audio_mood=""):
+               audio_tempo_bpm=None, audio_mood="", sources=None,
+               shock_fact="", shock_source=None, next_topic=""):
     recency, days = _recency_bonus(published)
     breakdown = {"recency": recency}
     score = float(recency)
@@ -119,6 +159,16 @@ def base_entry(source, title, topic="", channel="", url="", published="",
         "audio_genre": (audio_genre or "").lower(),
         "audio_tempo_bpm": audio_tempo_bpm,
         "audio_mood": (audio_mood or "").lower(),
+        # Verified-source signal for history-mystery scripts (see
+        # script.py builders + qa.check_accuracy). Carried through
+        # trends -> run.py -> script.py so KNOWN sections and the shock
+        # hook ship with real sources. Empty means "no real source
+        # supplied" — the script keeps its placeholder and QA blocks.
+        # Never invent a source, shock fact, or URL here.
+        "sources": normalize_candidate_sources(sources),
+        "shock_fact": (shock_fact or "").strip(),
+        "shock_source": shock_source,
+        "next_topic": (next_topic or "").strip(),
     }
 
 
@@ -163,6 +213,10 @@ def youtube_collector(config, manual):
             audio_genre=cand.get("audio_genre", ""),
             audio_tempo_bpm=cand.get("audio_tempo_bpm"),
             audio_mood=cand.get("audio_mood", ""),
+            sources=cand.get("sources"),
+            shock_fact=cand.get("shock_fact", ""),
+            shock_source=cand.get("shock_source"),
+            next_topic=cand.get("next_topic", ""),
         ))
     return entries, "manual_input"
 
@@ -215,6 +269,10 @@ def reddit_collector(config, manual, manual_only=False):
             audio_genre=cand.get("audio_genre", ""),
             audio_tempo_bpm=cand.get("audio_tempo_bpm"),
             audio_mood=cand.get("audio_mood", ""),
+            sources=cand.get("sources"),
+            shock_fact=cand.get("shock_fact", ""),
+            shock_source=cand.get("shock_source"),
+            next_topic=cand.get("next_topic", ""),
         ))
     if manual_only:
         return entries, "manual_input (live Reddit skipped in manual-only mode)"
@@ -280,6 +338,10 @@ def tiktok_collector(config, manual):
             audio_genre=cand.get("audio_genre", ""),
             audio_tempo_bpm=cand.get("audio_tempo_bpm"),
             audio_mood=cand.get("audio_mood", ""),
+            sources=cand.get("sources"),
+            shock_fact=cand.get("shock_fact", ""),
+            shock_source=cand.get("shock_source"),
+            next_topic=cand.get("next_topic", ""),
         ))
     return entries, "manual_input"
 
@@ -333,6 +395,10 @@ def facebook_collector(config, manual):
             audio_genre=cand.get("audio_genre", ""),
             audio_tempo_bpm=cand.get("audio_tempo_bpm"),
             audio_mood=cand.get("audio_mood", ""),
+            sources=cand.get("sources"),
+            shock_fact=cand.get("shock_fact", ""),
+            shock_source=cand.get("shock_source"),
+            next_topic=cand.get("next_topic", ""),
         ))
     return entries, "manual_input"
 
@@ -439,9 +505,33 @@ def dedupe(entries):
         key = _norm(entry["title"]) or _norm(entry["topic"])
         if key in seen:
             existing = seen[key]
-            merged = existing.get("merged_sources", [])
+            # Preserve verified sources + shock hook across the merge:
+            # the higher-scored entry wins the ranking fields, but a
+            # source/shock supplied by EITHER duplicate must survive
+            # (union of sources; shock prefers the winner, else the loser).
+            existing_sources = list(existing.get("sources") or [])
+            entry_sources = list(entry.get("sources") or [])
+            # Capture both sides' shock + next topic BEFORE the higher-score
+            # entry overwrites the surviving fields, so a verified shock
+            # hook is never lost in a merge: the winner keeps its own shock,
+            # otherwise the challenger's, otherwise the loser's.
+            existing_shock = (existing.get("shock_fact"), existing.get("shock_source"))
+            existing_next = existing.get("next_topic")
+            entry_shock = (entry.get("shock_fact"), entry.get("shock_source"))
+            entry_next = entry.get("next_topic")
             if entry["score"] > existing["score"]:
                 existing.update({k: v for k, v in entry.items() if k != "merged_sources"})
+            merged_sources = list(existing.get("sources") or [])
+            for src in existing_sources + entry_sources:
+                if src not in merged_sources:
+                    merged_sources.append(src)
+            existing["sources"] = merged_sources
+            if not existing.get("shock_fact"):
+                existing["shock_fact"], existing["shock_source"] = (
+                    entry_shock if entry_shock[0] else existing_shock)
+            if not existing.get("next_topic"):
+                existing["next_topic"] = entry_next or existing_next
+            merged = existing.get("merged_sources", [])
             # Record each contributing source once (the old code appended the
             # winning source twice when it replaced the existing entry).
             if entry["source"] not in merged:

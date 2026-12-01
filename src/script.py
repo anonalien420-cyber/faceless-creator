@@ -397,6 +397,46 @@ LONG_CURIOSITY_LOOPS = {
 }
 
 
+def normalize_sources(sources):
+    """Normalize script sources to [{title, url, no_public_url}].
+
+    Same rules as seo.normalize_sources(): dicts ({title, url} or
+    {title, no_public_url: true}) and plain strings are accepted, a
+    plain string starting with http is its own URL, any other string
+    is a title flagged no-public-URL — a URL is NEVER invented.
+    Placeholder entries are dropped entirely. Returns [] when no real
+    sources were supplied; builders then keep HISTORY_SOURCES_PLACEHOLDER
+    as a fail-safe (the QA gate blocks on it).
+    """
+    normalized = []
+    for entry in sources or []:
+        if isinstance(entry, dict):
+            title = (entry.get("title") or "").strip()
+            url = (entry.get("url") or "").strip() or None
+            if not title and not url:
+                continue
+            if any(m.lower() in (title or "").lower()
+                   for m in ("do NOT publish", "placeholder")):
+                continue
+            normalized.append({
+                "title": title or url,
+                "url": url,
+                "no_public_url": bool(entry.get("no_public_url")) or url is None,
+            })
+        else:
+            text = str(entry).strip()
+            if not text or any(m.lower() in text.lower()
+                               for m in ("do NOT publish", "placeholder")):
+                continue
+            if text.startswith("http"):
+                normalized.append({"title": text, "url": text,
+                                   "no_public_url": False})
+            else:
+                normalized.append({"title": text, "url": None,
+                                   "no_public_url": True})
+    return normalized
+
+
 def normalize_shock_source(source):
     """Normalize a shock source to {title, url, no_public_url} or None.
 
@@ -459,7 +499,7 @@ def next_episode_tease(next_topic, short=False):
 
 def build_history_short_script(topic, hook_style="question", target_words=150,
                                shock_fact=None, shock_source=None,
-                               next_topic=None):
+                               next_topic=None, sources=None):
     """Short history-mystery script: shock hook + evidence + theories +
     unexplained + CTA, with curiosity loops and a next-episode tease.
 
@@ -529,7 +569,10 @@ def build_history_short_script(topic, hook_style="question", target_words=150,
         "format": "short",
         "style": "history_mystery",
         "notes": HISTORY_NOTES,
-        "sources": HISTORY_SOURCES_PLACEHOLDER,
+        # Real sources supplied by the caller (trends candidate or
+        # research) replace the placeholder; with none, the placeholder
+        # stays as a fail-safe and the QA gate blocks upload.
+        "sources": normalize_sources(sources) or HISTORY_SOURCES_PLACEHOLDER,
         "dropped_unverified": [dropped] if dropped else [],
     }
 
@@ -599,7 +642,7 @@ HISTORY_LONG_SECTIONS = [
 
 def build_history_long_script(topic, hook_style="question", target_words=1500,
                               shock_fact=None, shock_source=None,
-                              next_topic=None):
+                              next_topic=None, sources=None):
     """Long history-mystery script: shock hook + mystery + evidence +
     2 theories + modern tech + unexplained, 1200-1800 words, with
     chapters, curiosity loops, and a next-episode tease. Shock-hook
@@ -656,7 +699,10 @@ def build_history_long_script(topic, hook_style="question", target_words=1500,
         "format": "long",
         "style": "history_mystery",
         "notes": HISTORY_NOTES,
-        "sources": HISTORY_SOURCES_PLACEHOLDER,
+        # Real sources supplied by the caller (trends candidate or
+        # research) replace the placeholder; with none, the placeholder
+        # stays as a fail-safe and the QA gate blocks upload.
+        "sources": normalize_sources(sources) or HISTORY_SOURCES_PLACEHOLDER,
         "dropped_unverified": [dropped] if dropped else [],
     }
 
@@ -860,16 +906,25 @@ def apply_research(script, research):
     """
     if not research or not research.get("facts"):
         return script
-    sources = research.get("sources") or []
-    if sources and script.get("style") == "history_mystery":
-        script["sources"] = [
-            {"title": s.get("title", ""), "url": s.get("url"),
-             "no_public_url": bool(s.get("no_public_url")) or not s.get("url")}
-            for s in sources]
+    if script.get("style") == "history_mystery":
+        # Merge research sources with any real candidate-supplied
+        # sources already on the script (deduped by title+url); the
+        # placeholder is replaced only by real ones.
+        merged = normalize_sources(script.get("sources")) + \
+            normalize_sources(research.get("sources"))
+        seen_keys, deduped = set(), []
+        for src in merged:
+            key = (src["title"], src["url"])
+            if key not in seen_keys:
+                seen_keys.add(key)
+                deduped.append(src)
+        if deduped:
+            script["sources"] = deduped
     shock = research.get("shock_candidate")
-    if shock and shock.get("text") and shock.get("source") and not script.get("shock_hook"):
+    shock_source = normalize_shock_source(shock.get("source")) if shock else None
+    if shock and shock.get("text") and shock_source and not script.get("shock_hook"):
         script["shock_hook"] = {"text": shock["text"], "tier": "KNOWN",
-                                "source": shock["source"]}
+                                "source": shock_source}
         script["hook"] = shock["text"]
         # Lead the body with the sourced shock fact.
         if script.get("text") and not script["text"].startswith(shock["text"]):
@@ -970,17 +1025,24 @@ def main(argv=None):
     scripts = []
     for rank, cand in enumerate(candidates[: args.count], start=1):
         topic = topic_from_candidate(cand)
-        # History shock hook + next-episode tease come from the
-        # candidate (verified by a human before the run) — the
-        # generator never invents either one.
+        # History sources + shock hook + next-episode tease come from
+        # the candidate (verified by a human before the run, carried
+        # through trends.py base_entry) — the generator never invents
+        # any of them. With no real sources the builder keeps the
+        # placeholder fail-safe and the QA gate blocks upload.
         extra = {}
         if style == "history_mystery":
             extra = {"shock_fact": cand.get("shock_fact"),
                      "shock_source": cand.get("shock_source"),
-                     "next_topic": cand.get("next_topic")}
+                     "next_topic": cand.get("next_topic"),
+                     "sources": cand.get("sources")}
         script = builder(topic, hook_style=hook_style, target_words=target, **extra)
         # Free Wikipedia/Wikidata research fills real sources + a sourced
-        # shock hook when the candidate did not supply them (opt-in).
+        # shock hook when the candidate did not supply them. Enabled by
+        # default (config research_enabled): without it the daily run
+        # ships the placeholder and QA blocks. Network failure is
+        # non-fatal — research_topic returns empty and the placeholder
+        # (and the QA block) remain.
         if research_enabled and style == "history_mystery":
             try:
                 from src.research import research_topic

@@ -61,7 +61,11 @@ DEFAULTS = {
         "watermark": "",
     },
     # --- Quality depth (Phase 2) ---
-    "research_enabled": False,
+    # Enabled by default: the daily history run must research real
+    # sources + a sourced shock hook, or the QA accuracy gate blocks
+    # upload (run #32 shipped the placeholder because this was off).
+    # Network failure is non-fatal (empty research, placeholder kept).
+    "research_enabled": True,
     "research_language": "en",
     "research_llm_tier": "template",
     "topic_memory": True,

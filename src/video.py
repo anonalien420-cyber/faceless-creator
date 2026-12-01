@@ -788,21 +788,26 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     # Optional brand watermark (own asset), top-right, semi-transparent.
     wm = _watermark_filter(brand, width, "[vpre]", "[vout]")
     if not accepted:
-        # Animated gradient fallback (no asset to grade).
+        # Animated gradient fallback (no asset to grade). The lavfi
+        # `gradients` source defaults to 25fps, which fails the QA
+        # frame_rate gate (want 30); pin the chain to fps=30 with an
+        # fps filter on the source AND -r 30 on the output.
         grad = (f"gradients=s={width}x{height}:c0=0x0f172a:c1=0x1e3a8a:"
-                f"x0=0:y0=0:x1={width}:y1={height}:duration={duration}")
+                f"x0=0:y0=0:x1={width}:y1={height}:duration={duration},fps={FPS}")
         if wm:
             graph = [f"[0:v]{','.join(overlay)}[vpre]"] + wm
             cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", grad,
                    "-i", audio_path, "-filter_complex", ";".join(graph),
                    "-map", "[vout]", "-map", "1:a",
-                   "-t", str(duration), "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                   "-t", str(duration), "-r", str(FPS),
+                   "-c:v", "libx264", "-pix_fmt", "yuv420p",
                    "-b:v", bitrate, "-maxrate", "12M", "-bufsize", "20M",
                    "-c:a", "aac", "-shortest", output]
         else:
             cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", grad,
                    "-i", audio_path, "-vf", ",".join(overlay),
-                   "-t", str(duration), "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                   "-t", str(duration), "-r", str(FPS),
+                   "-c:v", "libx264", "-pix_fmt", "yuv420p",
                    "-b:v", bitrate, "-maxrate", "12M", "-bufsize", "20M",
                    "-c:a", "aac", "-shortest", output]
         try:
