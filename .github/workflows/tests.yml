@@ -4,6 +4,9 @@ name: Tests
 # lint (ruff), an advisory type-check (mypy), and coverage. Before this,
 # nothing ran the tests, so regressions in the pure-Python logic (config
 # parsing, scheduler, QA detectors, script lengths, dedupe) went unnoticed.
+# The test job also installs the channel's locked narrator (Kokoro with
+# CPU-only torch + cached hexgrad/Kokoro-82M model) exactly like daily.yml,
+# so the narration tests prove the daily pipeline really ships bm_george.
 on:
   push:
   pull_request:
@@ -40,6 +43,55 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install Python deps
         run: pip install -r requirements.txt coverage
+      - name: Cache Kokoro-82M model (Hugging Face)
+        uses: actions/cache@v4
+        with:
+          # Same key as daily.yml: the narration tests exercise the real
+          # locked narrator (Kokoro bm_george), so hexgrad/Kokoro-82M
+          # (~330 MB) downloads once and is shared across both workflows.
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1-${{ runner.os }}
+      - name: Install Kokoro TTS (locked narrator, open-weight, $0)
+        run: |
+          set -euo pipefail
+          # Mirrors daily.yml exactly (CPU-only torch, pinned kokoro,
+          # spacy model for misaki's English G2P) so the tests prove the
+          # same environment the daily pipeline narrates in.
+          pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
+          python -m spacy download en_core_web_sm
+      - name: Pre-download Kokoro-82M + smoke-test locked narrator (bm_george)
+        run: |
+          set -euo pipefail
+          # Proves the daily workflow's narration step works with Kokoro
+          # installed: runs the pipeline's exact narration entry point
+          # (python -m src.narrate) against the shipped config.yaml and
+          # asserts the engine actually used is Kokoro bm_george — no
+          # silent Edge TTS fallback. Fails loudly here if Kokoro can't load.
+          mkdir -p data
+          printf '%s' '[{"rank": 1, "topic": "Kokoro smoke test", "text": "The locked narrator of The Deep Scan is online."}]' > data/kokoro_smoke.json
+          python -m src.narrate --input data/kokoro_smoke.json --outdir data/audio_smoke
+          python - <<'PY'
+          import json, subprocess
+          with open("data/run_log.json", encoding="utf-8") as fh:
+              steps = json.load(fh).get("steps", [])
+          details = [s["detail"] for s in steps
+                     if str(s.get("step", "")).startswith("narrate:")
+                     and isinstance(s.get("detail"), dict)]
+          used = [d["used"] for d in details]
+          assert used and all(u == "kokoro (bm_george)" for u in used), \
+              f"locked-narrator smoke test failed: expected ['kokoro (bm_george)'], got {used}"
+          d = details[0]
+          audio = "data/audio_smoke/01-kokoro-smoke-test.mp3"
+          dur = subprocess.run(
+              ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+               "-of", "default=noprint_wrappers=1:nokey=1", audio],
+              capture_output=True, text=True).stdout.strip()
+          proof = f"engine={d['used']} voice={d['voice']} tier={d['tier']} speed={d['speed']} audio={audio} duration={dur}s"
+          print("Locked narrator OK:", proof)
+          print(f"::notice title=Locked narrator proof (Kokoro bm_george)::smoke render via python -m src.narrate with shipped config.yaml: {proof}")
+          PY
+          rm -rf data/audio_smoke data/kokoro_smoke.json data/run_log.json data/cache.json
       - name: Run unit + render tests under coverage
         run: |
           python -m coverage run -m unittest discover -s tests -v

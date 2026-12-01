@@ -33,7 +33,7 @@ See `faceless --help`. The `python -m src.<module>` form still works.
 | Trend comparison — Google | Yes, daily Trends RSS feed | No — `pytrends` (optional) gives richer interest-over-time data; RSS works without it. Google data is demand/interest only, never video views. |
 | Script generation | Yes, offline | No |
 | Narration — Edge TTS (free tier) | Yes, free | No |
-| Narration — Kokoro (local tier) | Yes, free, open-weight | No — install with `pip install kokoro` (+ `soundfile`); not in requirements.txt by default because it is heavy |
+| Narration — Kokoro (local tier) | Yes, free, open-weight | No — the channel's LOCKED narrator (`bm_george`, British male storyteller, speed 0.9). GitHub Actions installs it (CPU-only torch + `kokoro` + `soundfile`) and caches the `hexgrad/Kokoro-82M` download; locally: `pip install kokoro soundfile` |
 | Narration — ElevenLabs (paid tier) | No, paid | Yes — `ELEVENLABS_API_KEY`; never required, never default |
 | Music bed — trending-style match | Yes, if you use free Mixkit/Pixabay tracks | No — a Pexels/Pixabay key is only needed for their APIs, not for downloading a track URL you already have rights to use |
 | HD stock video | Yes, with a free API key | `PEXELS_API_KEY` or `PIXABAY_API_KEY` for `--fetch-stock`; otherwise paste stock video URLs into `stock_video_urls` |
@@ -50,6 +50,8 @@ gitignored.
 cd faceless-creator
 pip install -r requirements.txt
 # ffmpeg must also be installed: apt/brew install ffmpeg
+# The shipped config narrates with the locked Kokoro voice (bm_george):
+pip install kokoro soundfile   # narration fails loudly without it (no Edge fallback)
 # 1. Rank your niches (offline demo — no keys needed):
 python -m src.run --list-niches
 #    -> data/niche_ranking.json and data/niche_ranking.md
@@ -130,9 +132,23 @@ configured at all, narration ships without a music bed and warns.
 
 | Tier | Voice | Cost | How human does it sound? |
 |---|---|---|---|
-| `free` (default) | Edge TTS neural (Christopher/Aria) + rate/pacing | Free | Closest free option: neural synthesis, not robotic concatenative TTS |
-| `local` | Kokoro open-weight, if installed | Free, local | Often more natural than Edge TTS; falls back to Edge if not installed |
+| `free` | Edge TTS neural (Christopher/Aria) + rate/pacing | Free | Closest free option: neural synthesis, not robotic concatenative TTS |
+| `local` (shipped config) | Kokoro open-weight — locked narrator `bm_george` (British male storyteller), speed 0.9 | Free, local | Often more natural than Edge TTS; FAILS loudly if Kokoro cannot load — never silently falls back to Edge |
 | `paid` | ElevenLabs (key required) | Paid | Usually the most natural of the three; never required, never default |
+
+**Channel lock (user choice, 2026-11-03):** the shipped `config.yaml`
+runs tier `local` with Kokoro `bm_george` at speed 0.9 for every output —
+long-form and Shorts alike. Kokoro is open-weight and runs on the CI's
+CPU, so the $0 budget holds. The local tier has NO fallback: if Kokoro
+cannot load, or the configured voice is not a Kokoro voice ID, the
+narration step fails loudly instead of quietly shipping Edge TTS — a
+wrong narrator can never go out unnoticed. The voice actually used is
+recorded per clip in `data/run_log.json` and per run in
+`data/run_manifest.json` (the `narration` block plus `narration_voice` /
+`narration_engine` on each upload), so every run is verifiable. GitHub
+Actions installs Kokoro with CPU-only torch and caches the ~330 MB
+`hexgrad/Kokoro-82M` model download (`daily.yml` + `tests.yml` share the
+cache); locally, `pip install kokoro soundfile`.
 
 Set `narrator_tier`, `narrator_voice`, `narrator_speed`, and
 `narrator_pause_ms` in `config.yaml`. edge-tts does not accept custom
@@ -145,7 +161,8 @@ AI voice is indistinguishable from a human, and this project never
 claims one is.
 Narration is verified after rendering: empty or silent audio fails
 loudly instead of shipping a silent video. Paid tier without a key
-also fails loudly rather than silently downgrading.
+also fails loudly rather than silently downgrading — and so does the
+local tier without Kokoro (the locked narrator is never replaced).
 
 ## HD pictures and video that look better
 

@@ -12,8 +12,15 @@ Pillow>=10.0,<12
 PyYAML>=6.0,<7
 # Optional, for Google Trends interest data (RSS fallback works without it):
 # pytrends
-# Optional paid/local voice + LLM tiers (never required, never default):
-#   kokoro, soundfile        (local narrator tier)
+# Optional paid/local voice + LLM tiers:
+#   kokoro, soundfile        (local narrator tier — REQUIRED by the shipped
+#                             config.yaml: the channel's locked narrator is
+#                             Kokoro bm_george, 2026-11-03. Kept out of this
+#                             file because torch is heavy; GitHub Actions
+#                             installs it with CPU-only torch in daily.yml +
+#                             tests.yml and caches the hexgrad/Kokoro-82M
+#                             model. Narration fails loudly without it —
+#                             never a silent Edge TTS fallback.)
 #   elevenlabs               (paid narrator tier; or use the REST path)
 #   openai                   (research LLM api tier; or use the REST path)
 # Optional stricter config schema:

@@ -43,9 +43,13 @@ you pass `--upload` AND set `UPLOAD_ENABLED=true`.
 | `YT_CLIENT_SECRETS` / `YT_TOKEN` | actual upload + stats read | dry-run |
 
 ## Voice tiers
-- `free` (default): Edge TTS neural voices + rate/punctuation pacing.
-- `local`: Kokoro open-weight if installed (`pip install -e .[local]`),
-  else Edge TTS fallback.
+- `free`: Edge TTS neural voices + rate/punctuation pacing.
+- `local` (shipped config): Kokoro open-weight (`pip install -e .[local]`
+  or `pip install kokoro soundfile`). The channel's locked narrator
+  (2026-11-03) is `bm_george` — British male storyteller, speed 0.9 —
+  for all narration, long-form and Shorts. Fails loudly if Kokoro cannot
+  load: never a silent Edge TTS fallback. GitHub Actions installs Kokoro
+  (CPU-only torch) and caches the `hexgrad/Kokoro-82M` download.
 - `paid`: ElevenLabs (`pip install -e .[paid]`); fails loudly if the key
   is missing rather than silently downgrading.
 

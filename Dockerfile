@@ -18,6 +18,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Install dependencies first (layer caching).
+# NOTE: the shipped config.yaml locks the narrator to Kokoro bm_george
+# (tier "local"). kokoro + torch are deliberately NOT baked in (heavy);
+# a container run with the stock config fails loudly at narration until
+# you add them, e.g.:
+#   RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+#    && pip install --no-cache-dir kokoro soundfile
+# (libsndfile1 is already installed above). Or set narrator_tier: "free".
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 

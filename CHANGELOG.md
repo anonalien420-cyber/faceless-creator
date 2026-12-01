@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/), and the project
 adheres to semantic versioning.
 
+## [Unreleased]
+
+### Changed — narration: the channel's locked narrator now ships
+- **Kokoro `bm_george` is the shipped narrator.** `config.yaml` runs
+  `narrator_tier: "local"` with `narrator_voice: "bm_george"` (British
+  male storyteller, open-weight) at `narrator_speed: 0.9` for every
+  output — long-form and Shorts alike (channel lock, user choice,
+  2026-11-03). $0 budget preserved: Kokoro is free and synthesizes
+  locally on the CI's CPU; no paid service is involved.
+- **No silent voice fallback.** The `local` tier now FAILS the narration
+  step when Kokoro cannot load, or when the configured voice is not a
+  Kokoro voice ID, instead of quietly shipping Edge TTS or substituting
+  a default voice — the wrong narrator can never go out unnoticed.
+  `narrate.py` derives the language code from the voice (`bm_george` →
+  British English phonemization), reuses one model pipeline per process,
+  and writes word/sentence timing sidecars from Kokoro's predicted token
+  durations so karaoke captions keep working.
+- **The voice actually used is recorded.** Per clip in
+  `data/run_log.json` and per run in `data/run_manifest.json` (new
+  `narration` block + `narration_voice` / `narration_engine` on each
+  upload), so every run is verifiable. `faceless doctor` now FAILS when
+  tier `local` is configured but `kokoro`/`soundfile` are missing.
+- **GitHub Actions install Kokoro.** `daily.yml` and `tests.yml` install
+  CPU-only torch + `kokoro==0.9.4` + `soundfile` (+ the small spacy
+  model misaki's G2P needs), cache the `hexgrad/Kokoro-82M` Hugging Face
+  download (~330 MB, shared `actions/cache` key), and smoke-test the
+  exact narration entry point (`python -m src.narrate` with the shipped
+  config) before the pipeline runs.
+
+### Added
+- `tests/test_narration_kokoro.py` — guards the lock: shipped-config
+  assertions, fail-loudly guarantees (no Edge fallback, no voice
+  substitution), manifest recording, and — where Kokoro is installed
+  (always, in CI) — a real synthesis via the daily narration entry point
+  plus a real ffmpeg render with the Kokoro `bm_george` audio.
+
 ## [1.3.0] — 2026-11-27
 
 Tier 2 (reach + learning) and Tier 3 (quality + operations) enhancements.

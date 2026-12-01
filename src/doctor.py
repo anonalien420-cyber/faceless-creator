@@ -48,16 +48,31 @@ def run_checks(config_path="config.yaml"):
         ok = importlib.util.find_spec(module) is not None
         add(f"module:{module}", "pass" if ok else "warn",
             "installed" if ok else f"missing — {why}")
+    cfg = {}
     try:
         try:
             from src.config import load_config, validate_config
         except ImportError:
             from config import load_config, validate_config
-        errors = validate_config(load_config(config_path))
+        cfg = load_config(config_path)
+        errors = validate_config(cfg)
         add("config", "fail" if errors else "pass",
             "; ".join(errors) if errors else f"{config_path} valid")
     except Exception as exc:
         add("config", "fail", str(exc))
+    # Locked-narrator readiness: the shipped config.yaml runs narrator_tier
+    # "local" (Kokoro bm_george, channel lock 2026-11-03). Narration FAILS
+    # loudly without Kokoro — there is no Edge TTS fallback — so doctor must
+    # fail too instead of reporting "Ready" for a run that cannot narrate.
+    if str(cfg.get("narrator_tier", "") or "").lower() == "local":
+        missing = [m for m in ("kokoro", "soundfile")
+                   if importlib.util.find_spec(m) is None]
+        add("narrator:kokoro", "pass" if not missing else "fail",
+            "Kokoro local narrator ready" if not missing else
+            f"narrator_tier='local' but missing: {', '.join(missing)} — "
+            "narration would FAIL (no Edge fallback). Fix: pip install "
+            "kokoro soundfile (GitHub Actions installs them in daily.yml "
+            "and tests.yml, with the Kokoro-82M model cached).")
     for key in OPTIONAL_KEYS:
         add(f"key:{key}", "pass" if os.environ.get(key) else "warn",
             "set" if os.environ.get(key) else "not set (optional feature disabled)")

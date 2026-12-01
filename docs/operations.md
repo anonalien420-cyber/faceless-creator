@@ -91,8 +91,12 @@ unchanged, so a re-run after a failure resumes cheaply. Disable with
 `cache_enabled: false`. Delete `data/cache.json` to force a full rebuild.
 
 ## Metrics
-`data/run_manifest.json` records per-run render time, QA pass rate, and
-upload status — one glanceable production summary.
+`data/run_manifest.json` records per-run render time, QA pass rate,
+upload status, and the narration voice/engine ACTUALLY used (the
+`narration` block, plus `narration_voice` / `narration_engine` on each
+upload) — one glanceable production summary. The channel's locked
+narrator is Kokoro `bm_george` (2026-11-03); if a run ever shows a
+different voice there, it did not ship as locked.
 
 ## Topic memory
 `data/topic_history.json` records covered topics; the script stage skips
@@ -101,9 +105,17 @@ not repeat itself. Disable with `topic_memory: false`.
 
 ## GitHub Actions
 - `daily.yml` — the daily run (env-passed inputs, secrets → files).
+  Installs the locked narrator (Kokoro `bm_george`: CPU-only torch +
+  `kokoro` + `soundfile`), caches the `hexgrad/Kokoro-82M` Hugging Face
+  download, and smoke-tests `python -m src.narrate` against the shipped
+  config before the pipeline runs — a run that cannot narrate with the
+  locked voice fails there, loudly.
 - `weekly-review.yml` — the weekly self-review.
 - `crosspost.yml` — optional cross-posting.
-- `tests.yml` — ruff lint gate, advisory mypy, unit + render tests, coverage.
+- `tests.yml` — ruff lint gate, advisory mypy, unit + render tests,
+  coverage. The test job installs Kokoro exactly like `daily.yml` (same
+  model cache) so the narration tests prove the daily environment really
+  synthesizes with `bm_george`.
 
 ## Troubleshooting
 - **No thumbnails:** install Pillow (`pip install -r requirements.txt`).
