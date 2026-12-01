@@ -94,8 +94,37 @@ jobs:
           rm -rf data/audio_smoke data/kokoro_smoke.json data/run_log.json data/cache.json
       - name: Run unit + render tests under coverage
         run: |
-          python -m coverage run -m unittest discover -s tests -v
+          set -euo pipefail
+          # tee keeps the verbose unittest output on the runner so the next
+          # step can surface the exact failure as a check-run annotation
+          # (readable from the run summary/API, no raw-log digging).
+          python -m coverage run -m unittest discover -s tests -v 2>&1 | tee unittest.log
           python -m coverage report
+      - name: Annotate test failures (only when the suite failed)
+        if: failure()
+        run: |
+          python - <<'PY'
+          import re
+          def esc(s):
+              return s.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+          try:
+              with open("unittest.log", encoding="utf-8", errors="replace") as fh:
+                  text = fh.read()
+          except OSError:
+              text = ""
+          found = 0
+          for section in re.split(r"^={20,}\s*$", text, flags=re.M):
+              m = re.match(r"\s*(FAIL|ERROR): (\S+)", section)
+              if m:
+                  found += 1
+                  title = esc(f"{m.group(1)}: {m.group(2)}").replace(",", "%2C")
+                  print(f"::error title={title}::{esc(section.strip()[:3800])}")
+          summary = [ln for ln in text.splitlines() if re.match(r"^(Ran |FAILED|OK)", ln)]
+          print(f"::notice title=unittest summary::{esc(chr(10).join(summary) or 'no summary line found')}")
+          if not found:
+              print("::error title=test step failed with no unittest FAIL/ERROR block::"
+                    "the suite likely crashed before/after running — see the raw step log")
+          PY
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v4
         with:
