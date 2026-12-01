@@ -276,12 +276,17 @@ class KokoroLockedNarratorRenderTests(unittest.TestCase):
             f"stdout:\n{self.proc.stdout[-2000:]}\nstderr:\n{self.proc.stderr[-2000:]}")
 
     def _run_log_entry(self):
+        """The synthesis entry from setUpClass's subprocess run — the FIRST
+        narrate: entry in the class's run log (alphabetically earlier tests
+        such as the cached re-run may append further entries after it)."""
         with open("data/run_log.json", encoding="utf-8") as fh:
             steps = json.load(fh).get("steps", [])
         entries = [s["detail"] for s in steps
                    if str(s.get("step", "")).startswith("narrate:")
                    and isinstance(s.get("detail"), dict)]
-        self.assertEqual(len(entries), 1)
+        self.assertTrue(entries, "no narrate: entry in the run log")
+        self.assertNotEqual(entries[0].get("used"), "cached",
+                            "the first entry must be the real synthesis, not a cache hit")
         return entries[0]
 
     def test_voice_actually_used_is_kokoro_bm_george(self):
