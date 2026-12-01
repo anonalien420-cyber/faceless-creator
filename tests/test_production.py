@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -245,8 +246,20 @@ class TrendVelocityTests(unittest.TestCase):
         self.assertGreater(e["score_breakdown"]["velocity_log"], 0)
 
     def test_recency_decays_smoothly(self):
-        recent, _ = trends._recency_bonus("2026-11-26")
-        old, _ = trends._recency_bonus("2026-10-01")
+        # Freeze "now" so this decay test is deterministic. The bonus is
+        # 30*exp(-days/7) rounded to 2dp, which underflows to 0.0 once an
+        # item is ~61 days old; comparing fixed calendar dates against the
+        # live clock made this a time-bomb (green at authoring, red later).
+        fixed_now = datetime(2026, 11, 27, tzinfo=timezone.utc)
+
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return fixed_now
+
+        with mock.patch.object(trends, "datetime", FrozenDatetime):
+            recent, _ = trends._recency_bonus("2026-11-26")
+            old, _ = trends._recency_bonus("2026-10-01")
         self.assertGreater(recent, old)
         self.assertGreater(old, 0)  # exponential, not a hard zero cliff
 
