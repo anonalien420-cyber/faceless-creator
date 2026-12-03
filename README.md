@@ -495,6 +495,23 @@ exaggeration, invented numbers, or misleading framing.
   fill `shock_hook` in the script JSON by hand. A shock claim
   without a source is dropped by `drop_unverified` and the QA gate
   then blocks the video — no shocking claim ships unsourced.
+- **Live trend candidates arrive sourceless — research fills the gap
+  (Shorts included):** the Google Trends and Reddit collectors call
+  `base_entry` with no sources and no shock fact, and their topics are
+  whole post titles ("AI tech mystery when cuneiform met modern
+  slang") that no article matches word-for-word. `src/research.py`
+  therefore tries the topic itself first, then the **core entity** it
+  names (proper-noun phrases, single proper nouns, the topic minus
+  stopwords and generic channel words, long distinctive words), and
+  keeps only a page whose title really is about that query — a search
+  engine's best guess for a nonsense phrase is never used as a source.
+  Facts, sources, and the shock sentence are still verbatim from the
+  page fetched; when the extract has no number, scale word, or
+  superlative, a sourced Wikidata fact is used instead. On a Short the
+  sourced fact replaces the generic opening line and the body is
+  re-fitted to the same word budget, so it stays a 30-60s Short.
+  Nothing is invented: if no query resolves to a real page, the
+  placeholder sources stay and the QA gate blocks the video.
 - **Curiosity loops:** each section ends with an open question
   that the next section answers, so viewers keep watching to
   close the loop. The loops themselves claim nothing, so they need

@@ -6,6 +6,44 @@ adheres to semantic versioning.
 
 ## [Unreleased]
 
+### Fixed — Shorts accuracy: a sourceless trends candidate now gets a sourced shock hook
+- **Composite topics resolve to their core entity (`src/research.py`).**
+  The live trends collectors (Google Trends pytrends/RSS, Reddit) hand
+  `script.py` a candidate with no sources, no `shock_fact` and no
+  `shock_source`, and the topic is often a whole post title ("AI tech
+  mystery when cuneiform met modern slang") that no Wikipedia article
+  matches word-for-word — so research returned nothing, the placeholder
+  stayed, and QA blocked the Short on `accuracy_shock_hook_sourced`
+  (daily run #34: 17/18, the only failure; run #33 failed all three
+  accuracy source checks). `research_topic` now tries the topic itself,
+  then the core entity it names (proper-noun phrases, single proper
+  nouns, the topic minus stopwords and generic channel words, long
+  distinctive words) and keeps only a page whose title really is about
+  that query (`page_matches_query`).
+- **"Sources filled, shock hook empty" can no longer happen.** When the
+  page extract has no number, scale word or superlative, a sourced
+  Wikidata fact becomes the shock candidate (verbatim, with the entity
+  URL); BCE years now render as "3400 BCE" instead of a bare "3400".
+  Wikidata is looked up by the resolved page, not by the raw composite
+  topic, and an entity that shares nothing with the query is rejected.
+- **A researched Short stays a Short (`src/script.py`).** The sourced
+  shock fact replaces the generic opening line and the body is re-fitted
+  to the word budget the builder landed on, instead of being prepended
+  and pushing the Short past 60 seconds. The script records
+  `research_query` / `research_page_title` so the reviewer can see which
+  entity the verified facts came from.
+- **Nothing is invented, and the fail-safe is unchanged.** If no query
+  resolves to a real page, `HISTORY_SOURCES_PLACEHOLDER` stays, no
+  shock hook is set, and the QA accuracy gate still blocks the video.
+  A trend item's URL is never used as a shock source — a post URL does
+  not verify a historical claim.
+- **Tests:** `tests/test_shorts_shock_sourcing.py` — a sourceless
+  candidate from the live Reddit collector path, built through the real
+  Shorts script stage, gets a sourced shock hook and passes
+  `qa.check_accuracy`; the same candidate with nothing verifiable is
+  blocked; plus a real ffmpeg render (1080x1920) through `qa.run_qa`
+  (18/18 pass with sources, blocked without).
+
 ### Changed — narration: the channel's locked narrator now ships
 - **Kokoro `bm_george` is the shipped narrator.** `config.yaml` runs
   `narrator_tier: "local"` with `narrator_voice: "bm_george"` (British

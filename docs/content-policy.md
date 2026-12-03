@@ -34,7 +34,12 @@ its source in `shock_hook`. Shock comes from real facts, never from
 exaggeration, invented numbers, or misleading framing. A shock claim
 without a source is dropped and blocks upload. `research.py` can supply a
 sourced shock candidate from Wikipedia (verbatim, with its URL); the
-creator still verifies it in the review queue before publishing.
+creator still verifies it in the review queue before publishing. A live
+trend candidate's topic is often a composite post title, so research
+resolves the core entity it names before looking a page up, rejects a
+hit that is not actually about that query, and falls back to a sourced
+Wikidata fact when the extract carries no shock sentence. If nothing
+verifiable resolves, the placeholder stays and QA blocks the video.
 
 Viewer speculation is engagement, never evidence: a commenter's theory
 must never be presented in a later video as fact.

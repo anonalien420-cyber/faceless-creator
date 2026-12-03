@@ -14,7 +14,7 @@ aborts the run — a broken video never uploads.
 | --- | --- |
 | `config.py` | YAML config (PyYAML or stdlib fallback) + fail-fast validation |
 | `trends.py` | Multi-source demand collection; velocity + recency scoring |
-| `research.py` | Free Wikipedia/Wikidata facts + sources; optional LLM draft |
+| `research.py` | Free Wikipedia/Wikidata facts + sources (core-entity resolution for composite topics); optional LLM draft |
 | `script.py` | Original Shorts/long scripts; history-mystery tiers; topic memory; hook variants |
 | `narrate.py` | Voice tiers; word-timing sidecar for captions |
 | `music.py` | Royalty-free matching; ducking + loudness mastering |
