@@ -14,12 +14,12 @@ aborts the run — a broken video never uploads.
 | --- | --- |
 | `config.py` | YAML config (PyYAML or stdlib fallback) + fail-fast validation |
 | `trends.py` | Multi-source demand collection; velocity + recency scoring |
-| `research.py` | Free Wikipedia/Wikidata facts + sources (core-entity resolution for composite topics); optional LLM draft |
-| `script.py` | Original Shorts/long scripts; history-mystery tiers; topic memory; hook variants |
+| `research.py` | Free Wikipedia/Wikidata facts + sources (core-entity resolution for composite topics, related-page extracts for long-form); ranks the facts a script body is built from; optional LLM draft |
+| `script.py` | Original Shorts/long scripts; long-form bodies grounded chapter-by-chapter in researched facts; history-mystery tiers; topic memory; hook variants |
 | `narrate.py` | Voice tiers; word-timing sidecar for captions |
 | `music.py` | Royalty-free matching; ducking + loudness mastering |
 | `video.py` | ffmpeg render; karaoke captions; brand cards; scene B-roll; parallel renders |
-| `qa.py` | Technical + accuracy gate; auto-fix + recheck |
+| `qa.py` | Technical + accuracy gate (incl. researched-fact coverage); auto-fix + recheck |
 | `thumbnail.py` | Truth-checked A/B thumbnails; saliency crop; brand template |
 | `seo.py` | Titles, description, tags, pinned comment, chapters |
 | `scheduler.py` | Per-format peak windows; staggered publish times |

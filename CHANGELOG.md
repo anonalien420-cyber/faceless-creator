@@ -6,6 +6,54 @@ adheres to semantic versioning.
 
 ## [Unreleased]
 
+### Fixed — long-form scripts are built from the researched facts, not template prose
+- **The body is the evidence now (`src/script.py`).** Daily run #33 shipped
+  a 9-minute Great Pyramid long-form ("The Great Pyramid Mystery: The
+  Oldest Cover-Up In History", 548.2s) that passed QA 18/18 while its
+  narration never said *void*, *muon*, *Khufu*, *Grand Gallery*, *chamber*
+  or *2017*: `build_history_long_script` composed `HISTORY_LONG_SECTIONS`
+  template paragraphs with the topic name dropped in, and
+  `apply_research` only glued three facts onto the first KNOWN section.
+  `build_history_long_script(facts=...)` now builds each chapter around one
+  verified fact: the sentence is quoted verbatim, the narration names the
+  source it came from, and the section records `fact` + `fact_source` for
+  the review queue. Original lead-ins, observations and the curiosity loop
+  assert nothing beyond the quoted record; the closing **what researchers
+  disagree about** (DEBATED) and **what is still unknown** (UNKNOWN)
+  sections keep the required shape. With no sourced shock fact supplied,
+  the hook opens on the most grounded researched fact, quoted with its
+  source, and that sentence is not repeated as a chapter.
+- **Research reads the pages that matter (`src/research.py`).** A long-form
+  run now uses `collect_research_facts`, which keeps the core-entity
+  resolution and adds up to two pages the resolved article links to
+  (`fetch_related_summaries`) — the discovery usually lives in the linked
+  article (Great Pyramid of Giza → ScanPyramids → the 2017 Nature paper on
+  cosmic-ray muon radiography, doi:10.1038/nature24647). `key_facts` /
+  `key_facts_terms` rank the facts a body must name and pick out their
+  distinctive terms (proper nouns, numbers, years), skipping the topic's
+  own name and generic sentence openers.
+- **New additive QA check (`src/qa.py`).** `accuracy_topic_facts_covered`
+  blocks a long-form history script whose narration does not name its
+  researched facts (at least 3 facts, 60% of them, or the video does not
+  ship). It is only applicable when research actually returned facts, so a
+  network failure or research disabled cannot wedge the run; the existing
+  18 checks are untouched, and the placeholder-source check still blocks
+  the unresearched case.
+- **Graceful degradation unchanged.** No usable facts → the structural
+  body returns, the placeholder sources stay, and QA blocks the video.
+- **Review queue (`src/run.py`).** Each grounded chapter is listed with its
+  tier, quoted sentence and source URL so the human reviewer can check
+  every claim before the peak window; a long-form script with researched
+  facts but no grounded body is called out as blocked.
+- **Tests:** `tests/test_long_form_grounding.py` (16 tests) — the pyramid
+  body names void/muon/Khufu/Grand Gallery/chamber/2017/Nature/doi, every
+  KNOWN chapter quotes its fact and names its source, tiers/length/repeat/
+  CTA contracts hold, no-research degrades to the placeholder, a template
+  body with real sources and real researched facts is BLOCKED by the new
+  check (the run #33 case), the real `script.main --format long` stage
+  builds a grounded body through a stubbed Wikipedia/Wikidata network, and
+  a real ffmpeg render (1920×1080) burns captions that name the facts and
+  passes `qa.run_qa`.
 ### Fixed — Shorts accuracy: a sourceless trends candidate now gets a sourced shock hook
 - **Composite topics resolve to their core entity (`src/research.py`).**
   The live trends collectors (Google Trends pytrends/RSS, Reddit) hand

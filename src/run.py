@@ -375,6 +375,22 @@ def write_review_queue(outputs, niche, config, args, seo_entries, thumb_map):
                          + (f"; research entity: {script['research_page_title']}"
                             f" (query {script.get('research_query', '')!r})"
                             if script.get("research_page_title") else ""))
+            # A grounded long-form body is built chapter by chapter from
+            # verified facts: show the reviewer each quoted sentence and
+            # its source, so every claim in the narration can be checked
+            # against the real record before publishing.
+            fact_chapters = [s for s in script.get("sections", []) if s.get("fact")]
+            if fact_chapters:
+                lines.append(f"- Grounded body: {len(fact_chapters)} chapter(s), "
+                             "each quoting one sourced fact — VERIFY each one:")
+                for section in fact_chapters:
+                    src_info = section.get("fact_source") or {}
+                    lines.append(f"  - [{section.get('tier')}] {section.get('title')}: "
+                                 f"\"{section['fact']}\" — {src_info.get('title', '')} "
+                                 f"{src_info.get('url', '')}".rstrip())
+            elif script.get("format") == "long" and script.get("research_facts"):
+                lines.append("- Grounded body: NONE — the narration does not name its "
+                             "researched facts; QA blocks this video.")
         lines.append(f"- SEO titles: {', '.join(seo.get('titles', []))}")
         lines.append(f"- Tags: {', '.join(seo.get('tags', []))}")
         lines.append(f"- Pinned-comment question: {seo.get('pinned_comment', '')}")

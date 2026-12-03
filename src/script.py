@@ -13,6 +13,14 @@ chapters/sections. The long script's sections become YouTube chapters
 in the upload description (timestamps computed from narration length
 in run.py — chapters are section titles, not copied content).
 
+Long-form history bodies are GROUNDED in the research (see
+GROUNDED_MIN_FACTS / grounded_sections below): each chapter quotes one
+verified, sourced fact verbatim and names its source, instead of
+composing structural prose with the topic name dropped in. Facts come
+from src.research.collect_research_facts (the page the topic is about,
+plus the pages it links to) and are recorded on the script so QA can
+check that the narration actually names them.
+
 Hook styles (review.py can set review_preferred_hook_style in
 config.yaml to the style winning videos share; script.py honours it
 unless --hook-style is passed explicitly):
@@ -26,11 +34,13 @@ locked/first niche in config.yaml mentions history + mystery):
 every script presents EVIDENCE first, then COMPETING THEORIES (each
 labelled as a theory, never as proven fact), then WHAT IS STILL
 UNEXPLAINED. It never presents a theory as proven fact, and it never
-invents historical "facts": dates, names, and findings in the template
-are structural ("researchers found...", "one theory says..."), and the
-script's `notes` field carries the rule that every concrete claim
-must be checked against a real source before publishing, with sources
-cited in `sources`. The generator itself cites no invented source.
+invents historical "facts": with research available, the concrete
+claims are quoted from sourced research; without it, the template's
+claims stay structural ("researchers found...", "one theory says...")
+and the placeholder sources block the video. The script's `notes`
+field carries the rule that every concrete claim must be checked
+against a real source before publishing, with sources cited in
+`sources`. The generator itself cites no invented source.
 
 Shock, honestly (see README "Shock, honestly"): a history video
 opens with a verified SHOCK HOOK — a genuinely surprising but TRUE
@@ -57,6 +67,11 @@ try:
     from src.config import load_config
 except ImportError:
     from config import load_config
+
+try:
+    from src.research import key_facts
+except ImportError:  # direct module import (tests, `python script.py`)
+    from research import key_facts
 
 STOPWORDS = {
     "the", "a", "an", "and", "or", "to", "of", "for", "in", "on", "how",
@@ -640,53 +655,408 @@ HISTORY_LONG_SECTIONS = [
 ]
 
 
+# ---------------------------------------------------------------------
+# Grounded long-form scripts
+#
+# The long-form builder used to compose nine minutes of structural prose
+# with the topic name dropped into it (daily run #33: the Great Pyramid
+# video passed QA 18/18 while the narration never once said "void",
+# "muon", "Khufu", "Grand Gallery", or "2017"). A long-form script is now
+# built FROM the researched facts: each chapter quotes one verified,
+# sourced fact verbatim, names the source it came from, and adds only
+# original connective narration that makes no claim of its own. Nothing
+# is invented and nothing is paraphrased into a bigger claim; a run whose
+# research returned nothing falls back to the structural builder and the
+# QA accuracy gate blocks it on sources.
+# ---------------------------------------------------------------------
+
+# A chapter needs at least this many grounded facts (facts carrying a
+# proper noun, a number, or a distinctive term) to be worth building;
+# below it the research was too thin to carry a documentary.
+GROUNDED_MIN_FACTS = 3
+# Numbers and years in a fact, for chapter titles ("2017", "30").
+_NUMBER_RE = re.compile(r"\b\d[\d,\.]*\b|\b\d+(?:st|nd|rd|th)\b")
+
+# Chapters are capped so every framing below is used at most twice, which
+# keeps the body clear of the repeated-filler problem the length check
+# guards against.
+GROUNDED_MAX_CHAPTERS = 10
+
+BEAT_LEADS = [
+    "Start with the part of {topic} that is documented rather than repeated.",
+    "The next piece of the record is specific, dated, and checkable, which is why it belongs here.",
+    "Here is another concrete entry in the {topic} file.",
+    "This is where {topic} stops being atmosphere and becomes something a viewer can look up.",
+    "The detail that follows is the kind that settles arguments, because it can be checked independently.",
+    "Another documented detail carries this part of the story, and it names names and numbers.",
+    "Set the speculation aside for a moment and read what the record actually states.",
+    "This is the sort of claim anyone can check in a minute, so it belongs in the narration word for word.",
+    "Now a detail that is easy to overlook and hard to argue with, because it is on the record.",
+    "Here is where the {topic} story gets concrete: a name, a place, and something that was actually found.",
+    "Keep the standard high and take the next claim straight from the source rather than from a retelling.",
+    "One more entry from the record, again taken from the source rather than from a retelling.",
+]
+
+QUOTE_LEADS = [
+    "The record says it plainly:",
+    "The source sentence reads:",
+    "In the words of the record:",
+    "Straight from the source:",
+    "The documented wording is this:",
+    "Quoted rather than summarised:",
+    "The source puts it this way:",
+    "Taken directly from the record:",
+    "Here is the sentence itself:",
+    "The record's own phrasing is:",
+    "Word for word, the source says:",
+    "The entry states:",
+]
+
+ATTRIBUTIONS = [
+    "That comes from {label}.",
+    "The source behind it is {label}.",
+    "It is documented in {label}.",
+    "{label} records it, and it is listed with this video.",
+    "You can check it in {label}.",
+    "The citation is {label}.",
+    "The record behind this is {label}.",
+    "{label} is where that sentence comes from.",
+    "That sentence is carried by {label}.",
+    "The reference for it is {label}.",
+    "It sits in {label}, with the URL in the description.",
+    "{label} is the citation for it.",
+]
+
+BEAT_GLOSS = [
+    "That is a claim with a paper trail behind it, which is exactly the kind that survives scrutiny.",
+    "Notice how much of the weight here sits in the specifics rather than in the adjectives.",
+    "It is a small sentence to read and a large one to argue with, because it can be checked.",
+    "The interesting part is not the drama but the fact that someone put it on the record where it can be challenged.",
+    "Read that again and you can hear the difference between a finding and a rumour.",
+    "This is the kind of detail that later storytellers smooth over, which is why it is worth saying plainly.",
+    "Nothing in that sentence needs embellishing; the specifics do the work on their own.",
+    "It also sets a limit, because anything beyond what the record states is interpretation rather than evidence.",
+    "Evidence like this does not end a mystery, but it does tell you which guesses are already ruled out.",
+    "That detail is the reason this story keeps being revisited rather than closed.",
+    "It is unglamorous, checkable, and considerably stranger than the invented version would have been.",
+    "Once a fact is that specific, the honest question changes from what if to what follows.",
+]
+
+LOOP_CLOSERS = [
+    "Which leaves the next question for the record itself, and that is where this goes next.",
+    "So how far does the documented picture actually reach? The next entry answers part of that.",
+    "That raises the obvious follow-up, so let us follow it into the next piece of evidence.",
+    "There is a second documented detail that only makes sense beside this one, so here it is.",
+    "The record does not stop there, and the next entry matters as much as this one.",
+    "Hold that detail in mind, because the next part of the file changes how it reads.",
+    "The next question is whether the rest of the evidence agrees, and it is worth checking directly.",
+    "One more entry carries the story forward, again quoted rather than retold.",
+    "What the record says next is the part most retellings leave out entirely.",
+    "Keep that in view, because the following detail is where the picture gets sharper.",
+    "The file continues past this point, and the next line is where it gets specific.",
+    "That is half of the documented picture; the next entry is the other half of this thread.",
+]
+
+# A second observation per chapter, so a grounded chapter carries real
+# narration around the quoted fact instead of leaning on padding. Like
+# BEAT_GLOSS these assert nothing beyond the record quoted above.
+BEAT_GLOSS_TWO = [
+    "Later accounts tend to compress it into a single dramatic line, and the compression is where the errors get in.",
+    "The phrase to watch is the qualifying one, because it marks the edge of what the evidence actually supports.",
+    "It is the sort of entry that rewards a slow read, since almost every clause can be checked separately.",
+    "Rumour travels faster than this sentence did, which is why the sentence is worth quoting in full.",
+    "Anyone repeating the story from memory tends to drop the qualifiers, and the qualifiers are the honest part.",
+    "The wording is restrained on purpose, and restraint is what a documentary should follow rather than fight.",
+    "It reads like bookkeeping, and bookkeeping is exactly what makes a claim useful later.",
+    "The details here are the difference between a story people tell and a record people can audit.",
+    "Notice the order of events as stated, because the order is often what retellings scramble.",
+    "None of that requires interpretation, which is precisely why it belongs in the evidence section.",
+    "It sits in the record as a plain statement, and plain statements are the hardest ones to argue with.",
+    "The claim is narrow, and its narrowness is what makes it hold up under scrutiny.",
+]
+
+# The theories chapter. These sentences claim nothing: they describe the
+# shape of a disagreement and say plainly that neither side is settled.
+DEBATE_FRAMES = [
+    "What researchers actually disagree about is interpretation rather than the record quoted above: the same evidence is read as ordinary engineering on one side and as an unresolved anomaly on the other.",
+    "The competing readings differ on what the documented evidence is allowed to mean, and neither side has produced the test that would close the argument.",
+    "Two camps read this file differently, and both accept the facts while disputing the explanation, which is normal for a question this old.",
+    "The dispute is about significance rather than substance: everyone can check the record, and reasonable people still draw different conclusions from it.",
+]
+
+# The closing unknown section, stated plainly. No claims, no guesses.
+UNKNOWN_FRAMES = [
+    "What is still genuinely unknown about {topic} is the part the record does not contain, and no amount of confident narration changes that.",
+    "The open question about {topic} is not a gap in the storytelling but a gap in the evidence, and it stays open here.",
+    "What remains unresolved about {topic} is exactly what the sources do not settle, so this video will not settle it either.",
+]
+
+# Words that look capitalised but name no entity worth a chapter title.
+_TITLE_SKIP = {
+    "the", "a", "an", "it", "in", "on", "at", "by", "for", "with", "this", "that",
+    "these", "those", "he", "she", "they", "we", "its", "his", "her", "their",
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "no", "not", "but", "and", "or", "if", "when", "while", "after", "before",
+    "during", "as", "from", "to", "of", "which", "who", "there", "then", "both",
+    "each", "every", "some", "many", "most", "another", "other", "such", "only",
+}
+
+
+def fact_source_label(source):
+    """A short, honest name for a fact's source, usable in narration.
+
+    Never invents a citation: it names the source the research step
+    actually returned (a Wikipedia page, a Wikidata record, or a titled
+    document), and falls back to the description's source list.
+    """
+    source = source or {}
+    title = (source.get("title") or "").strip()
+    if title.lower().startswith("wikipedia:"):
+        return f"the Wikipedia entry on {title.split(':', 1)[1].strip()}"
+    if title.lower().startswith("wikidata:"):
+        return f"the Wikidata record for {title.split(':', 1)[1].strip()}"
+    if title:
+        return f"the source titled {title}"
+    return "the source listed in the description"
+
+
+def _clean_sentence(text):
+    return " ".join((text or "").split()).strip()
+
+
+def _dedupe_facts(facts):
+    """Unique, non-empty facts, in the order the research returned them."""
+    out, seen = [], set()
+    for fact in facts or []:
+        if isinstance(fact, str):
+            fact = {"text": fact}
+        text = _clean_sentence(fact.get("text"))
+        if not text:
+            continue
+        key = re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        entry = dict(fact)
+        entry["text"] = text
+        out.append(entry)
+    return out
+
+
+def _proper_phrase(text):
+    """The longest capitalised phrase in a sentence ("Grand Gallery").
+
+    A lone capitalised word at the start of the sentence is just the
+    first word ("Built in the early 26th century"), not a name, so a
+    single-word phrase is only accepted when it appears mid-sentence.
+    """
+    words = re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", text or "")
+    best, run, run_start = [], [], 0
+    for index, word in enumerate(words + [""]):
+        low = word.lower()
+        if word and low in ("of", "the", "on", "in", "at", "de", "al") and run:
+            run.append(word)
+        elif word and word[0].isupper() and low not in _TITLE_SKIP and low not in STOPWORDS:
+            if not run:
+                run_start = index
+            run.append(word)
+        else:
+            if len(run) > len(best) and not (len(run) == 1 and run_start == 0):
+                best = list(run)
+            run = []
+    while best and best[-1].lower() in ("of", "the", "on", "in", "at", "de", "al"):
+        best.pop()
+    return " ".join(best)
+
+
+def _fact_chapter_title(fact, index, used):
+    """A chapter title naming the fact's own subject, unique in the video."""
+    text = fact.get("text", "")
+    title = _proper_phrase(text)
+    if len(title.split()) == 1 and len(title) < 4:
+        title = ""
+    if not title:
+        numbers = _NUMBER_RE.findall(text)
+        title = f"The {numbers[0]} entry" if numbers else ""
+    if not title:
+        source_title = ((fact.get("source") or {}).get("title") or "")
+        if ":" in source_title:
+            title = source_title.split(":", 1)[1].strip()
+    if not title:
+        title = f"From the record, part {index + 1}"
+    title = title[0].upper() + title[1:] if title else title
+    if title in used:
+        numbers = [n for n in _NUMBER_RE.findall(text) if n not in title]
+        if numbers:
+            title = f"{title}: {numbers[0]}"
+        part = 2
+        base = title
+        while title in used:
+            title = f"{base}, part {part}"
+            part += 1
+    used.append(title)
+    return title
+
+
+def grounded_sections(topic, facts, max_chapters=GROUNDED_MAX_CHAPTERS, skip=(),
+                      max_words=None):
+    """Chapters built from verified facts: one fact, one source, per beat.
+
+    Returns [] when the research is too thin to carry a documentary, so
+    the caller can fall back to the structural builder. Every chapter's
+    `text` quotes the fact verbatim and names its source; the section
+    also carries `fact`/`fact_source` so the review queue shows exactly
+    which verified sentence it was built from. `max_words` bounds the
+    chapters (never below GROUNDED_MIN_FACTS) so the assembled body lands
+    inside the long-form word contract instead of being trimmed later —
+    trimming would cut the closing "still unknown" section.
+    """
+    skip_keys = {re.sub(r"[^a-z0-9]+", " ", str(s).lower()).strip() for s in skip}
+    usable = [f for f in _dedupe_facts(facts)
+              if re.sub(r"[^a-z0-9]+", " ", f["text"].lower()).strip() not in skip_keys]
+    grounded = [f for f in usable if key_facts([{"text": f["text"]}], topic=topic)]
+    if len(grounded) < GROUNDED_MIN_FACTS:
+        return []
+    sections, used_titles, used_words = [], [], 0
+    for index, fact in enumerate(grounded[:max_chapters]):
+        label = fact_source_label(fact.get("source"))
+        parts = [
+            BEAT_LEADS[index % len(BEAT_LEADS)].format(topic=topic),
+            f"{QUOTE_LEADS[index % len(QUOTE_LEADS)]} \u201c{fact['text'].rstrip('.')}.\u201d",
+            ATTRIBUTIONS[index % len(ATTRIBUTIONS)].format(label=label),
+            BEAT_GLOSS[index % len(BEAT_GLOSS)],
+            BEAT_GLOSS_TWO[index % len(BEAT_GLOSS_TWO)],
+        ]
+        if index + 1 < len(grounded):
+            parts.append(LOOP_CLOSERS[index % len(LOOP_CLOSERS)])
+        text = " ".join(p for p in parts if p)
+        chapter_words = len(text.split())
+        if (max_words and len(sections) >= GROUNDED_MIN_FACTS
+                and used_words + chapter_words > max_words):
+            break
+        used_words += chapter_words
+        sections.append({
+            "title": _fact_chapter_title(fact, index, used_titles),
+            "text": text,
+            "tier": fact.get("tier") or "KNOWN",
+            "fact": fact["text"],
+            "fact_source": fact.get("source") or {},
+        })
+    disputed = [f for f in usable if (f.get("tier") or "").upper() == "DEBATED"]
+    debate = DEBATE_FRAMES[0]
+    if disputed:
+        debate = (f"{disputed[0]['text'].rstrip('.')}. "
+                  f"{DEBATE_FRAMES[0]}")
+    sections.append({"title": "What researchers disagree about", "tier": "DEBATED",
+                     "text": debate,
+                     "fact": disputed[0]["text"] if disputed else "",
+                     "fact_source": (disputed[0].get("source") if disputed else {}) or {}})
+    sections.append({"title": "What is still unknown", "tier": "UNKNOWN",
+                     "text": UNKNOWN_FRAMES[0].format(topic=topic)})
+    return sections
+
+
 def build_history_long_script(topic, hook_style="question", target_words=1500,
                               shock_fact=None, shock_source=None,
-                              next_topic=None, sources=None):
-    """Long history-mystery script: shock hook + mystery + evidence +
-    2 theories + modern tech + unexplained, 1200-1800 words, with
-    chapters, curiosity loops, and a next-episode tease. Shock-hook
-    rules are the same as the short builder: sourced fact or nothing —
-    an unsourced shock claim is dropped and the QA gate blocks upload
-    until a verified shock hook is supplied."""
+                              next_topic=None, sources=None, facts=None):
+    """Long history-mystery script built from the researched facts.
+
+    With `facts` (the verified, sourced facts the research step returned
+    for this topic) the body is grounded: each chapter quotes one fact
+    verbatim, names the source it came from, and adds only original
+    connective narration plus a short "what researchers disagree about"
+    and "what is still unknown" section that asserts nothing new. That is
+    what stops a nine-minute video from being template prose with the
+    topic name dropped in (daily run #33).
+
+    Without usable facts (research disabled, network down, nothing
+    resolved) the structural builder is used instead and the placeholder
+    sources stay, so the QA gate blocks the video rather than shipping a
+    script that says nothing about its subject.
+
+    Either way: shock hook only from a sourced fact, 1200-1800 words,
+    curiosity loops, and the open viewer question + tease at the end.
+    """
     shock_hook, dropped = make_shock_hook(shock_fact, shock_source)
-    hook = (
-        shock_hook["text"] if shock_hook else
-        f"Something about {topic} still does not add up — and in this video, "
-        "we are investigating it properly: evidence first, theories labelled "
-        "as theories, and an honest account of what is still unexplained."
-    )
-    intro = (
-        "We will cover the mystery itself, what the evidence actually shows, "
-        "two competing theories and what each one explains — and fails to "
-        "explain — what modern tools like satellite imagery, forensic "
-        "analysis, and AI reconstruction reveal, and what remains unexplained. "
-        "Nothing here is presented as proven unless the evidence proves it."
-    )
-    sections = []
-    for title, paragraphs in HISTORY_LONG_SECTIONS:
-        body = " ".join(p.format(topic=topic) for p in paragraphs)
-        extra = HISTORY_SECTION_EXTRA.get(title)
-        if extra:
-            body += " " + extra.format(topic=topic)
-        # Curiosity loop: the question the NEXT section answers.
-        body = body + LONG_CURIOSITY_LOOPS.get(title, "")
-        sections.append({"title": title, "text": body,
-                         "tier": HISTORY_SECTION_TIERS.get(title, "UNKNOWN")})
+    usable = _dedupe_facts(facts)
+    # Room left for the fact chapters once the hook, intro, closing
+    # sections and CTA are accounted for.
+    chapter_budget = max(600, target_words - 420)
+    # The shock hook is already read as the opening line, so it is not
+    # repeated as a chapter as well.
+    skip = [shock_hook["text"]] if shock_hook else []
+    sections = grounded_sections(topic, usable, skip=skip, max_words=chapter_budget)
+    grounded = bool(sections)
+    hook_fact = None
+    if grounded and not shock_hook:
+        # With no sourced shock fact supplied, open on the most grounded
+        # researched fact itself — and keep that sentence out of the
+        # chapters so the narration does not read it twice.
+        ranked = key_facts(usable, topic=topic, limit=1)
+        if ranked:
+            without = grounded_sections(topic, usable, skip=[ranked[0]["text"]],
+                                        max_words=chapter_budget)
+            if without:
+                sections, hook_fact = without, ranked[0]
+    if shock_hook:
+        hook = shock_hook["text"]
+    elif hook_fact:
+        hook = (f"\u201c{hook_fact['text'].rstrip('.')}.\u201d That is the record, "
+                f"quoted exactly, and it comes from "
+                f"{fact_source_label(hook_fact.get('source'))}.")
+    else:
+        hook = (
+            f"Something about {topic} still does not add up — and in this video, "
+            "we are investigating it properly: evidence first, theories labelled "
+            "as theories, and an honest account of what is still unexplained."
+        )
+    if grounded:
+        intro = (
+            f"What follows is built from the verified record on {topic}, one "
+            "documented fact at a time, each quoted exactly and named with the "
+            "source it came from. Where the record disagrees with itself, this "
+            "will say so; where it simply stops, this will say that too, "
+            "instead of filling the gap with a guess. Your theories are welcome "
+            "at the end, and they stay theories until evidence proves otherwise."
+        )
+    else:
+        intro = (
+            "We will cover the mystery itself, what the evidence actually shows, "
+            "two competing theories and what each one explains — and fails to "
+            "explain — what modern tools like satellite imagery, forensic "
+            "analysis, and AI reconstruction reveal, and what remains unexplained. "
+            "Nothing here is presented as proven unless the evidence proves it."
+        )
+        for title, paragraphs in HISTORY_LONG_SECTIONS:
+            body = " ".join(p.format(topic=topic) for p in paragraphs)
+            extra = HISTORY_SECTION_EXTRA.get(title)
+            if extra:
+                body += " " + extra.format(topic=topic)
+            # Curiosity loop: the question the NEXT section answers.
+            body = body + LONG_CURIOSITY_LOOPS.get(title, "")
+            sections.append({"title": title, "text": body,
+                             "tier": HISTORY_SECTION_TIERS.get(title, "UNKNOWN")})
     tease = next_episode_tease(next_topic)
     cta = (
         f"If this investigation helped, subscribe for the next one. "
-        f"{OPEN_VIEWER_QUESTION} Tell me in the comments which theory you "
+        f"{OPEN_VIEWER_QUESTION} Tell me in the comments which explanation you "
         "find most convincing — and what evidence would change your mind. "
         "Your theories are welcome here, and they stay theories until "
-        "evidence proves otherwise. The summary: the evidence is real, "
-        "the theories disagree, and the mystery is still open. "
-        f"{tease}"
+        "evidence proves otherwise. "
+        + ("The summary: the record above is checkable, the reading of it is "
+           "still argued over, and what it was for is still open. "
+           if grounded else
+           "The summary: the evidence is real, the theories disagree, and "
+           "the mystery is still open. ")
+        + f"{tease}"
     )
     body = " ".join([hook, intro] + [s["text"] for s in sections])
+    # Grounded bodies carry the facts themselves; if the fact base is too
+    # thin to reach the target, the same editorial padding tops it up so
+    # the length contract (1200-1800 words) still holds.
     text = _pad_to_target(body, cta, target_words, HISTORY_LONG_PADDING)
     chapters = ["Intro"] + [s["title"] for s in sections] + ["Summary"]
-    return {
+    script = {
         "hook": hook,
         "shock_hook": shock_hook,
         "next_episode_tease": tease,
@@ -704,7 +1074,22 @@ def build_history_long_script(topic, hook_style="question", target_words=1500,
         # stays as a fail-safe and the QA gate blocks upload.
         "sources": normalize_sources(sources) or HISTORY_SOURCES_PLACEHOLDER,
         "dropped_unverified": [dropped] if dropped else [],
+        # True when the body was actually built from researched facts.
+        "grounded": grounded,
+        # Build parameters, kept so a later research pass (apply_research)
+        # can rebuild the body grounded without losing them.
+        "target_words": target_words,
+        "next_topic": next_topic or "",
+        "hook_style": hook_style,
     }
+    if grounded:
+        script["key_facts"] = [s.get("fact") for s in sections if s.get("fact")]
+        if hook_fact:
+            script["key_facts"] = [hook_fact["text"]] + script["key_facts"]
+        script["fact_sources"] = [
+            {"fact": s["fact"], "source": s.get("fact_source") or {}}
+            for s in sections if s.get("fact")]
+    return script
 
 
 LONG_SECTIONS = [
@@ -953,13 +1338,38 @@ def apply_research(script, research):
         elif script.get("text") and not script["text"].startswith(shock["text"]):
             # Lead the body with the sourced shock fact.
             script["text"] = shock["text"] + " " + script["text"]
-    # Enrich the first KNOWN section with verified facts (sourced).
     facts = research.get("facts") or []
-    for section in script.get("sections", []):
-        if section.get("tier") == "KNOWN" and facts:
-            addition = " ".join(f["text"] for f in facts[:3])
-            section["text"] = (section.get("text", "") + " " + addition).strip()
-            break
+    # A long-form script built before research ran would otherwise stay
+    # template prose with three facts glued onto one section (daily run
+    # #33). Rebuild the body from the facts so every chapter is grounded;
+    # if the fact base is too thin to ground anything, the script is left
+    # as it was and the QA content gate blocks it (see qa.check_accuracy).
+    if facts and script.get("format") == "long" and not script.get("grounded"):
+        rebuilt = build_history_long_script(
+            script.get("topic", ""),
+            hook_style=script.get("hook_style", "question"),
+            target_words=int(script.get("target_words") or script.get("word_count") or 1500),
+            shock_fact=(script.get("shock_hook") or {}).get("text"),
+            shock_source=(script.get("shock_hook") or {}).get("source"),
+            next_topic=script.get("next_topic") or None,
+            sources=script.get("sources"),
+            facts=facts)
+        if rebuilt.get("grounded"):
+            script.update(rebuilt)
+    elif facts:
+        # Enrich the first KNOWN section with verified facts (sourced).
+        for section in script.get("sections", []):
+            if section.get("tier") == "KNOWN":
+                addition = " ".join(f["text"] for f in facts[:3])
+                section["text"] = (section.get("text", "") + " " + addition).strip()
+                break
+    # The researched facts themselves, so the QA content gate can check
+    # that the body actually names them (see qa.check_accuracy).
+    if facts:
+        script["research_facts"] = [f.get("text", "") for f in facts if f.get("text")]
+        script["research_fact_sources"] = [
+            {"text": f.get("text", ""), "source": f.get("source") or {}}
+            for f in facts if f.get("text")]
     script["research_provider"] = research.get("provider", "none")
     # Which entity the verified facts actually came from — visible in the
     # script JSON and the review queue instead of being buried.
@@ -1066,19 +1476,30 @@ def main(argv=None):
                      "shock_source": cand.get("shock_source"),
                      "next_topic": cand.get("next_topic"),
                      "sources": cand.get("sources")}
-        script = builder(topic, hook_style=hook_style, target_words=target, **extra)
         # Free Wikipedia/Wikidata research fills real sources + a sourced
-        # shock hook when the candidate did not supply them. Enabled by
-        # default (config research_enabled): without it the daily run
-        # ships the placeholder and QA blocks. Network failure is
-        # non-fatal — research_topic returns empty and the placeholder
-        # (and the QA block) remain.
+        # shock hook when the candidate did not supply them, and on a
+        # long-form video its facts ARE the body (see
+        # build_history_long_script). Enabled by default
+        # (config research_enabled): without it the daily run ships the
+        # placeholder and QA blocks. Network failure is non-fatal —
+        # research returns empty, the placeholder stays, and the QA block
+        # remains.
+        research = {}
         if research_enabled and style == "history_mystery":
             try:
-                from src.research import research_topic
+                from src.research import collect_research_facts
             except ImportError:
-                from research import research_topic
-            apply_research(script, research_topic(topic, config))
+                from research import collect_research_facts
+            # Long-form reads the article's related pages too (the linked
+            # article is usually where a discovery is described); a Short
+            # needs one page, so it does not pay for extra requests.
+            research = collect_research_facts(
+                topic, config, extra_pages=2 if args.format == "long" else 0)
+            if args.format == "long" and research.get("facts"):
+                extra["facts"] = research["facts"]
+        script = builder(topic, hook_style=hook_style, target_words=target, **extra)
+        if research:
+            apply_research(script, research)
         script.setdefault("dropped_unverified", [])
         # Hook A/B variants: the review-preferred style is the hook; the
         # other phrasings are kept so the creator can swap them.

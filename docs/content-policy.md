@@ -23,6 +23,16 @@ claim without a real source is **dropped** (`drop_unverified`), not
 softened into a guess, and listed in `dropped_unverified`. The QA accuracy
 gate blocks upload until sources are filled and sections are tiered.
 
+Long-form scripts must also **cover their own research**. Each chapter is
+built around one verified, sourced fact quoted verbatim with its source
+named in the narration, and the QA content check
+(`accuracy_topic_facts_covered`) verifies that the research's distinctive
+terms — proper nouns, numbers, years — actually appear in the body. A
+video whose narration never names its topic's facts is blocked, even when
+its sources are filled: run #33 (Great Pyramid, 548.2s, QA 18/18) shipped
+nine minutes that never said "void", "muon", "Khufu", "Grand Gallery",
+"chamber" or "2017", which is exactly what this check now prevents.
+
 Evidence first, competing theories labelled as theories, and a clear
 what-is-still-unexplained section. Every video ends with an open viewer
 question ("What do you think happened?") plus a next-episode tease.

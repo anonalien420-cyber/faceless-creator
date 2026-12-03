@@ -321,6 +321,49 @@ def fetch_summary(title, lang="en"):
         return {}
 
 
+def fetch_related_summaries(title, lang="en", limit=3, exclude=()):
+    """REST summaries for pages that are ABOUT the resolved one.
+
+    A topic's real story usually lives in a linked article, not in the
+    one-paragraph summary of its headline entity: "Great Pyramid of
+    Giza" links to the ScanPyramids project, and the ScanPyramids page
+    is where the 2017 cosmic-ray muon detection of the Big Void is
+    described. This pulls short extracts from at most `limit` related
+    pages so `research_topic` has more than one paragraph of verified
+    material to build a grounded script body from.
+
+    Only pages the fetched article itself links to are considered (the
+    candidate list comes from the article's related/see-also section),
+    `exclude` drops pages already used (the main article, a
+    disambiguation page), and every returned page keeps its own real
+    desktop URL as the source. Nothing is inferred: the extracts are
+    verbatim. Network failures are non-fatal — an empty list means the
+    caller keeps the one page it already has.
+    """
+    url = (f"https://{lang}.wikipedia.org/api/rest_v1/page/related/"
+           f"{urllib.parse.quote(title.replace(' ', '_'))}")
+    try:
+        data = _get_json(url)
+    except Exception as exc:
+        print(f"WARNING: Wikipedia related pages failed ({exc}).", file=sys.stderr)
+        return []
+    skip = {t.lower() for t in exclude if t}
+    out = []
+    for page in (data or {}).get("pages", [])[: max(0, limit)]:
+        name = page.get("title", "")
+        if not name or name.lower() in skip:
+            continue
+        # Fetch the summary (not the related-page stub) so every extract
+        # arrives with its canonical title and real desktop URL.
+        summary = fetch_summary(name, lang)
+        if not summary or summary.get("type") == "disambiguation":
+            continue
+        if not (summary.get("extract") or "").strip():
+            continue
+        out.append(summary)
+    return out
+
+
 def parse_summary(summary):
     """Turn a REST summary into facts + a shock candidate, each sourced.
 
@@ -430,6 +473,244 @@ def _shock_from_facts(facts):
         if text and fact.get("source") and _shock_sentence([text]):
             return {"text": text, "tier": "KNOWN", "source": dict(fact["source"])}
     return None
+
+
+# ------------------------------------------------------- grounded script facts
+#
+# A long-form script used to be nine minutes of template prose with the
+# topic name dropped in (daily run #33: the Great Pyramid video passed QA
+# 18/18 while never naming the Big Void, muons, Khufu, or 2017). The fix
+# is to build the body FROM the researched facts, so the helpers below
+# select, order, and rank the verified facts a script body is built from.
+# Everything here is pure (no network) except `collect_research_facts`,
+# which only calls the existing research functions.
+
+# Words that carry no evidence of their own: a fact made mostly of these
+# adds nothing a script body can name.
+_FACT_STOPWORDS = frozenset("""
+a an and are as at be been being but by for from had has have he her his in
+into is it its of on or that the their them there these they this those to
+was were which while who whom whose with within without would could should
+also after again against all any because before both during each few more
+most other over same some such than then through under until very what when
+where why how been being done does did not no nor only own too up out off
+about above across among around between down during further here how its
+itself just once same she so some still such than that these those through
+""".split())
+
+# Generic narrative scaffolding: words a template paragraph uses to sound
+# like it is saying something. A "fact" that is mostly these (e.g. "the
+# mystery is still unexplained") names nothing and is not grounded content.
+_FILLER_WORDS = frozenset("""
+mystery mysteries mysterious unexplained explain explains explained
+explanation theory theories researchers researcher disagree disagrees
+disagreement evidence record records finding findings verified verify
+investigation investigate investigated honest honestly ordinary rare
+question questions answer answers still missing missing piece pieces
+context detail details story stories claim claims claim theory.
+""".split())
+
+NUMBER_RE = re.compile(r"\b\d[\d,\.]*\b|\b\d+(?:st|nd|rd|th)\b")
+YEAR_RE = re.compile(r"\b(1[0-9]{3}|20[0-9]{2})\b")
+
+
+def fact_tokens(text):
+    """Content tokens of a fact: lowercase words minus stopwords.
+
+    Stems are NOT applied here (callers compare whole words); `_stems`
+    handles plural/past variants where they matter.
+    """
+    return [w for w in re.findall(r"[A-Za-z][A-Za-z'\-]*", text or "")
+            if w.lower() not in _FACT_STOPWORDS and len(w) > 2]
+
+
+def _is_proper(tok):
+    return bool(tok) and tok[0].isupper() and tok.lower() not in _FACT_STOPWORDS
+
+
+def fact_score(text, topic=""):
+    """How much *named* content a fact carries (higher = more grounded).
+
+    A proper noun, a number, and a long distinctive word are what make a
+    sentence about something (ScanPyramids, 2017, 30-metre, muons). Generic
+    narrative scaffolding ("what is still unexplained is the part that
+    keeps researchers coming back") carries no such term, so it is capped
+    low and never becomes a chapter of the script.
+    """
+    tokens = fact_tokens(text)
+    if not tokens:
+        return 0.0
+    score, specific = 0.0, 0
+    for tok in tokens:
+        low = tok.lower()
+        if low in _FILLER_WORDS:
+            continue
+        if _is_proper(tok):
+            score += 3.0
+            specific += 1
+        elif len(low) >= 7:
+            score += 2.0
+            specific += 1
+        else:
+            score += 0.5
+    score += 3.0 * len(NUMBER_RE.findall(text or ""))
+    if NUMBER_RE.search(text or ""):
+        specific += 1
+    if specific == 0:
+        score = min(score, 1.0)  # filler-only sentence: names nothing
+    # Normalise a little so one very long sentence cannot dominate purely
+    # by length (a 40-word list of proper nouns is not 4x a 10-word one).
+    return round(score / (1.0 + 0.04 * len(tokens)), 3)
+
+
+
+def is_grounded_fact(text, min_score=2.0):
+    """True when a sentence names something specific (not filler)."""
+    return fact_score(text) >= min_score
+
+
+def fact_key(text):
+    """Normalised identity of a fact (dedupes verbatim repeats)."""
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def key_facts(facts, topic="", limit=8, min_score=2.0):
+    """The facts a script body must actually name, most grounded first.
+
+    These are what the QA content check greps for: the distinctive
+    entities/claims of the research (proper nouns, numbers, years) that
+    a grounded long-form script has to cover. Pure function.
+    """
+    ranked = []
+    seen = set()
+    for fact in facts or []:
+        if isinstance(fact, str):
+            fact = {"text": fact}
+        text = (fact.get("text") or "").strip()
+        key = fact_key(text)
+        if not text or not key or key in seen:
+            continue
+        score = fact_score(text, topic)
+        if score < min_score:
+            continue
+        seen.add(key)
+        entry = {"text": text, "score": score}
+        if fact.get("source"):
+            entry["source"] = fact["source"]
+        ranked.append(entry)
+    ranked.sort(key=lambda f: f["score"], reverse=True)
+    return ranked[:limit]
+
+
+# Terms that are proper nouns in a sentence but name no entity a viewer
+# could look up: a chapter is not "about" the words "One" or "Another".
+GENERIC_PROPER = frozenset("""
+one two three four five six seven eight nine ten another other many most
+some few this that these those it its he she they we you i first second
+third last next new old same such both each every no yes
+""".split())
+
+
+def key_term(tok):
+    """The searchable form of a proper noun: lowercased, possessives and
+    trailing punctuation stripped ("Khufu's" -> "khufu")."""
+    low = tok.lower().strip("'-")
+    if low.endswith("'s"):
+        low = low[:-2]
+    return low
+
+
+def key_fact_terms(key_facts_list, per_fact=2, topic=""):
+    """Distinctive terms (proper nouns / numbers) for each key fact.
+
+    Used by the QA content gate: for every key fact, at least one of its
+    terms must appear in the narration, or the script is not covering the
+    research it was built from. A term must be something a viewer could
+    look up, so numbers and years always qualify; capitalised words qualify
+    when they are not merely the first word of a sentence (which is often
+    an ordinary verb: "Built in the early 26th century..."); and words the
+    topic itself already names are skipped, because the topic appears in
+    the title and the opening line whether or not the body covers anything.
+    Named terms come first, with the fact's longest distinctive words as
+    the fallback when a sentence names nothing capitalised. Pure function.
+    """
+    topic_stems = _token_stems(topic)
+
+    def _relevant(word):
+        if not word or len(word) < 3 or word in GENERIC_PROPER:
+            return False
+        if word in _FACT_STOPWORDS or word in _FILLER_WORDS:
+            return False
+        return not (topic_stems and (_stems(word) & topic_stems))
+
+    out = []
+    for fact in key_facts_list or []:
+        text = fact.get("text", "") if isinstance(fact, dict) else str(fact)
+        named, long_words, seen = [], [], set()
+        tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", text)
+        for index, tok in enumerate(tokens):
+            term = key_term(tok)
+            if term in seen or not _relevant(term):
+                continue
+            seen.add(term)
+            if NUMBER_RE.search(tok) or (_is_proper(tok) and index > 0):
+                named.append(term)
+            elif not _is_proper(tok) and len(term) >= 6:
+                long_words.append(term)
+        terms = named or long_words
+        out.append({"text": text, "terms": terms[:per_fact]})
+    return out
+
+
+def collect_research_facts(topic, config=None, lang="en", extra_pages=2):
+    """Full verified research for a topic: the main page, its related
+    pages, and Wikidata, merged into one fact list with real sources.
+
+    `research_topic` already resolves a composite topic to the page it is
+    about and returns that page's facts. A documentary needs more than
+    one paragraph, so this also reads at most `extra_pages` pages the
+    article links to (the linked article is usually where the actual
+    discovery is described — e.g. Great Pyramid of Giza -> ScanPyramids,
+    where the 2017 muon detection of the Big Void lives). Every fact is
+    verbatim with its own page URL; nothing is invented or paraphrased.
+
+    Returns the research_topic dict extended with:
+    - facts: main page facts, then related-page facts, then Wikidata facts
+    - page_titles: every page used (for the review queue)
+    - key_facts: the grounded facts a script body must name (key_facts())
+    Network failures are non-fatal: whatever resolved is returned.
+    """
+    result = research_topic(topic, config, lang)
+    titles = [result.get("page_title")] if result.get("page_title") else []
+    main_facts = list(result.get("facts") or [])
+    # Facts already on the result include Wikidata's; separate them so the
+    # related-page facts land before the structured one-line claims.
+    wd_facts = [f for f in main_facts
+                if "Wikidata" in str((f.get("source") or {}).get("title", ""))]
+    page_facts = [f for f in main_facts if f not in wd_facts]
+    related = []
+    if titles and extra_pages > 0:
+        related = fetch_related_summaries(
+            titles[0], lang, limit=extra_pages, exclude=set(titles))
+    related_facts = []
+    for summary in related:
+        parsed = parse_summary(summary)
+        if not parsed["facts"]:
+            continue
+        titles.append(parsed["title"])
+        related_facts.extend(parsed["facts"])
+        if not any(s.get("url") == parsed["url"] for s in result.get("sources") or []):
+            result.setdefault("sources", []).append(
+                {"title": f"Wikipedia: {parsed['title']}", "url": parsed["url"],
+                 "no_public_url": False})
+    facts = page_facts + related_facts + wd_facts
+    if facts:
+        result["provider"] = "wikipedia+wikidata"
+    result["facts"] = facts
+    result["page_titles"] = titles
+    result["related_page_titles"] = [p["title"] for p in related]
+    result["key_facts"] = key_facts(facts, topic)
+    return result
 
 
 def research_topic(topic, config=None, lang="en"):

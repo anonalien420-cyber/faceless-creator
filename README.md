@@ -438,6 +438,38 @@ unexplained** — and it follows three hard rules:
   publishing — the generator cites no invented source, and the
   placeholder must not ship.
 
+### Long-form bodies are built from the researched facts, chapter by chapter
+
+A nine-minute video cannot be structural prose with the topic name
+dropped into it. (Daily run #33 proved it: "The Great Pyramid Mystery:
+The Oldest Cover-Up In History" passed QA 18/18 while its narration
+never once said *void*, *muon*, *Khufu*, *Grand Gallery*, *chamber* or
+*2017*.) So the long-form builder works from the research, not around it:
+
+- `src/research.py` resolves the topic to the page it is about (core
+  entity resolution for composite trend titles), then — for long-form
+  only — reads up to two pages that article links to
+  (`fetch_related_summaries`), because the discovery usually lives in the
+  linked article (Great Pyramid of Giza → ScanPyramids → the 2017 Nature
+  paper). Every fact is a verbatim sentence with its own page URL.
+- `script.build_history_long_script(..., facts=...)` gives each chapter
+  one verified fact: the sentence is quoted exactly, the narration names
+  the source it came from ("That comes from the Wikipedia entry on
+  ScanPyramids"), and the section records `fact` + `fact_source` so the
+  review queue shows the reviewer exactly which sentence and URL to
+  check. Around that quote sit original lead-ins, observations, and a
+  curiosity loop that asserts nothing new. Two closing sections carry the
+  required structure: **what researchers disagree about** (DEBATED, about
+  interpretation only) and **what is still unknown** (UNKNOWN, stated
+  plainly).
+- The hook is the sourced shock fact when one exists; otherwise it is the
+  most grounded researched fact, quoted with its source. Facts already
+  read as the hook are not repeated as chapters.
+- Nothing is padded with invented material. If research returns nothing
+  usable (disabled, offline, no page resolves), the builder falls back to
+  the structural template and the placeholder sources stay — and the QA
+  gate blocks the video instead of shipping nine minutes about nothing.
+
 ## Historical accuracy
 
 Content principle, in plain language: **everything must be
@@ -466,9 +498,17 @@ QA enforces the shape, not the truth: `src/qa.py`'s accuracy
 checklist verifies that sources are filled (not the placeholder),
 that every section carries a tier, that no KNOWN section lacks
 sources, that the ending asks an open question, that the shock
-hook is KNOWN-tier with a filled source, and that every
+hook is KNOWN-tier with a filled source, that every
 description source has a valid-looking URL or an explicit
-no-public-URL flag. Any failure
+no-public-URL flag, and — for long-form — that the narration
+actually **names the researched facts it was built from**
+(`accuracy_topic_facts_covered`: for every verified fact, at least one
+of its distinctive terms — a proper noun, a number, a year — must appear
+in the body; the topic's own name does not count). A template body with
+real sources attached still fails that last check, exactly as run #33
+should have. The check only applies when research actually returned
+facts, so a network failure never wedges the pipeline (the placeholder
+sources already block that case). Any failure
 **fails the run loudly and blocks upload**, exactly like a
 technical QA failure, and accuracy failures are not auto-fixed.
 **What QA cannot do is verify that a source is true.** That is

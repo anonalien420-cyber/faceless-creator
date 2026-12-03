@@ -53,6 +53,11 @@ try:
 except ImportError:
     from video import build_video
 
+try:
+    from src.research import key_fact_terms, key_facts
+except ImportError:  # direct module import (tests)
+    from research import key_fact_terms, key_facts
+
 
 def run_cmd(cmd):
     try:
@@ -305,6 +310,52 @@ def _normalized_description_sources(script):
     return normalized
 
 
+def _term_in_text(term, text):
+    """Whole-word match for a fact term (tolerates a plural/verb ending)."""
+    pattern = r"(?<![a-z0-9])" + re.escape(term) + r"[a-z]{0,3}(?![a-z0-9])"
+    return re.search(pattern, text) is not None
+
+
+def fact_coverage(script):
+    """How much of the researched record a script's narration actually names.
+
+    `research_facts` are the facts the research step returned for the
+    topic; `key_facts` are the ones a grounded long-form body was built
+    from (each quoted verbatim and attributed), used when a script does
+    not carry the full research list. For every fact we take its
+    distinctive terms (proper nouns, numbers, years — never the topic's
+    own name) and ask whether the narration names at least one of them. A
+    script that never says "muon", "Khufu" or "2017" about the Great
+    Pyramid scores zero here, which is what daily run #33 shipped past an
+    18/18 QA gate.
+
+    Returns {"applicable", "total", "covered", "missing", "ratio"} — the
+    check is only applicable when research actually supplied facts, so a
+    network failure or research disabled never wedges the pipeline
+    (the sources/placeholder checks already block that case).
+    """
+    facts = script.get("research_facts") or script.get("key_facts") or []
+    facts = [f for f in facts if (f.get("text") if isinstance(f, dict) else f)]
+    result = {"applicable": False, "total": 0, "covered": 0, "missing": [],
+              "ratio": 0.0}
+    if not facts:
+        return result
+    narration = " ".join([
+        str(script.get("hook", "")), str(script.get("text", "")),
+        " ".join(str(s.get("text", "")) for s in script.get("sections") or []),
+    ]).lower()
+    entries = key_fact_terms(key_facts(facts, topic=script.get("topic", "")),
+                             per_fact=3, topic=script.get("topic", ""))
+    if not entries:
+        return result
+    missing = [e["text"] for e in entries
+               if not any(_term_in_text(t, narration) for t in e["terms"])]
+    covered = len(entries) - len(missing)
+    result.update(applicable=True, total=len(entries), covered=covered,
+                  missing=missing, ratio=round(covered / len(entries), 3))
+    return result
+
+
 def check_accuracy(script):
     """Accuracy checklist for a history-mystery script dict.
 
@@ -367,6 +418,33 @@ def check_accuracy(script):
         else "shock hook missing, untiered, or unsourced — supply a "
              "verified shock_fact + shock_source; a shocking claim "
              "without a source must never ship")
+    # (d) Content coverage: a long-form body must actually name the
+    # researched facts it was built from. Only applicable to long-form
+    # history scripts whose research returned facts — a run with research
+    # disabled or the network down has no recorded facts, and the
+    # sources/placeholder checks already block that case loudly.
+    coverage = fact_coverage(script)
+    if script.get("format") != "long" or not coverage["applicable"]:
+        add("accuracy_topic_facts_covered", True,
+            "not applicable (no researched facts recorded for this script)"
+            if not coverage["applicable"]
+            else "not a long-form script")
+    else:
+        # A 9-minute script quotes what fits its word budget, so the bar
+        # is "the body names the core of its research", not "every
+        # sentence of every page": at least 3 facts (or all of them, when
+        # research was thin) and 40% of the researched record.
+        need = min(3, coverage["total"])
+        passed = (coverage["covered"] >= need and coverage["ratio"] >= 0.4)
+        detail = (f"{coverage['covered']}/{coverage['total']} researched fact(s) "
+                  f"named in the narration")
+        if not passed:
+            detail += (" — the body does not cover its own research: "
+                       + " | ".join(m[:90] for m in coverage["missing"][:3])
+                       + " — build the body from the sourced facts (see "
+                         "script.build_history_long_script(facts=...)); a "
+                         "video that never names its topic's facts must not ship")
+        add("accuracy_topic_facts_covered", passed, detail)
     # (b)+(c) Description sources: every entry has a valid URL or is
     # explicitly flagged no-public-URL; no invented/malformed URLs.
     desc_sources = _normalized_description_sources(script)
