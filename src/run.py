@@ -14,6 +14,8 @@ Daily cadence (config: long_videos_per_day: 1, shorts_per_day: 2):
 - Any step failure is logged and exits non-zero — never a silent green
   run that did not post. More than 1 long + 2 Shorts per day by default
   is deliberately NOT done: it risks spam and a quality drop (README).
+- `--review-scripts` stops after script generation; `--resume-reviewed`
+  validates the edited scripts before narration and resumes the pipeline.
 """
 
 import argparse
@@ -33,6 +35,78 @@ try:
     from src.qa import run_qa
 except ImportError:
     from qa import run_qa
+
+
+SCRIPT_REVIEW_STATE = "data/script_review_pending.json"
+SCRIPT_REVIEW_FILES = {
+    "long": "data/scripts_long.json",
+    "short": "data/scripts_shorts.json",
+}
+
+
+def load_script_review_state(path=SCRIPT_REVIEW_STATE):
+    """Load an outstanding script-review checkpoint or fail closed."""
+    if not os.path.exists(path):
+        raise SystemExit(f"No pending script review found at {path}.")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            state = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Could not read script-review state {path}: {exc}")
+    if state.get("status") != "pending" or not state.get("niche"):
+        raise SystemExit(f"{path} does not contain a pending review.")
+    for fmt, expected in SCRIPT_REVIEW_FILES.items():
+        if state.get("files", {}).get(fmt) != expected:
+            raise SystemExit(f"Unexpected {fmt} script path in review state; refusing to resume.")
+        if not os.path.exists(expected):
+            raise SystemExit(f"Reviewed script file is missing: {expected}")
+    return state
+
+
+def script_review_required(args, config):
+    """Resolve the default review gate with an explicit one-run override."""
+    return bool(getattr(args, "review_scripts", False) or (
+        config.get("script_review_required", False)
+        and not getattr(args, "skip_script_review", False)))
+
+
+def validate_reviewed_scripts(files=None):
+    """Check edited script JSON and accuracy metadata before any narration."""
+    files = files or SCRIPT_REVIEW_FILES
+    try:
+        from src.qa import check_accuracy
+    except ImportError:
+        from qa import check_accuracy
+    loaded = {}
+    failures = []
+    for fmt, path in files.items():
+        if not os.path.exists(path):
+            continue  # disabled format (count=0)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                items = json.load(fh)
+        except (OSError, ValueError) as exc:
+            failures.append(f"{path}: cannot parse JSON ({exc})")
+            continue
+        if not isinstance(items, list):
+            failures.append(f"{path}: expected a JSON list of scripts")
+            continue
+        loaded[fmt] = items
+        for index, item in enumerate(items, start=1):
+            if not isinstance(item, dict) or not str(item.get("text", "")).strip():
+                failures.append(f"{path} script #{index}: missing narration text")
+                continue
+            if item.get("style") == "narrative":
+                item["word_count"] = len(item["text"].split())
+                if fmt == "long":
+                    item["needs_more_research"] = item["word_count"] < 1200
+            checks = check_accuracy(item)
+            failed = [c["check"] for c in checks if c["status"] == "fail"]
+            if failed:
+                failures.append(f"{path} script #{index}: failed checks: {', '.join(failed)}")
+    if failures:
+        raise SystemExit("Script review checks failed before narration:\n- " + "\n- ".join(failures))
+    return loaded
 
 
 def log_step(log, name, status, detail=""):
@@ -418,32 +492,60 @@ def main(argv=None):
                         help="Override long_videos_per_day (default from config; 0 disables long-form).")
     parser.add_argument("--short-count", type=int, default=None,
                         help="Override shorts_per_day (default from config; 0 disables Shorts).")
+    review_group = parser.add_mutually_exclusive_group()
+    review_group.add_argument("--review-scripts", action="store_true",
+                              help="Generate scripts, then stop for manual review/edit before narration.")
+    review_group.add_argument("--resume-reviewed", action="store_true",
+                              help="Resume from the pending edited scripts and narrate only after script QA passes.")
+    review_group.add_argument("--skip-script-review", action="store_true",
+                              help="Override script_review_required for this run only.")
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
+    review_required = script_review_required(args, config)
     if args.list_niches:
         result = subprocess.run(
             [sys.executable, "-m", "src.trends", "--rank-niches",
              "--input", args.trends_input])
         return result.returncode
-    if args.niche:
-        niche = args.niche  # explicit --niche overrides the niche lock for one run
-    elif locked_niche(config):
-        niche = locked_niche(config)
-        print(f"Niche lock: staying with '{niche}' (niche_lock_days="
-              f"{config.get('niche_lock_days', 90)}; --niche overrides for one run).")
+    pending_review = None
+    if args.resume_reviewed:
+        pending_review = load_script_review_state()
+        niche = pending_review["niche"]
+        if args.niche and args.niche != niche:
+            raise SystemExit(f"Pending scripts are for niche '{niche}', not '{args.niche}'.")
+        long_count = int(pending_review.get("long_count", 0))
+        short_count = int(pending_review.get("short_count", 0))
     else:
-        niche = choose_niche(config, args.trends_input)
-        save_niche_lock(niche)
-        print(f"Niche lock set: '{niche}' for {config.get('niche_lock_days', 90)} days.")
-    long_count = (args.long_count if args.long_count is not None
-                  else int(config.get("long_videos_per_day", 1) or 1))
-    short_count = (args.short_count if args.short_count is not None
-                   else int(config.get("shorts_per_day", 2) or 2))
+        if os.path.exists(SCRIPT_REVIEW_STATE):
+            try:
+                with open(SCRIPT_REVIEW_STATE, encoding="utf-8") as fh:
+                    old_review = json.load(fh)
+            except (OSError, ValueError):
+                old_review = {}
+            if old_review.get("status") == "pending":
+                raise SystemExit("There is already a script review pending. Use --resume-reviewed "
+                                 "after editing those scripts before starting another run.")
+        if args.niche:
+            niche = args.niche  # explicit --niche overrides the niche lock for one run
+        elif locked_niche(config):
+            niche = locked_niche(config)
+            print(f"Niche lock: staying with '{niche}' (niche_lock_days="
+                  f"{config.get('niche_lock_days', 90)}; --niche overrides for one run).")
+        else:
+            niche = choose_niche(config, args.trends_input)
+            save_niche_lock(niche)
+            print(f"Niche lock set: '{niche}' for {config.get('niche_lock_days', 90)} days.")
+        long_count = (args.long_count if args.long_count is not None
+                      else int(config.get("long_videos_per_day", 1) or 1))
+        short_count = (args.short_count if args.short_count is not None
+                       else int(config.get("shorts_per_day", 2) or 2))
     long_count, short_count = max(0, long_count), max(0, short_count)
     log = {"started_at": datetime.now(timezone.utc).isoformat(),
            "niche": niche, "long_videos": long_count,
            "shorts": short_count, "steps": []}
+    if pending_review:
+        log["script_review_started_at"] = pending_review.get("created_at")
     os.makedirs("data", exist_ok=True)
     # State safety net (Tier 3): snapshot the pipeline's memory before a
     # run mutates it. Best-effort — a backup failure never blocks a run.
@@ -465,37 +567,65 @@ def main(argv=None):
         json.dump(log, fh, indent=2)
     all_outputs, all_qa = [], []
     try:
-        trends_argv = ["--input", args.trends_input, "--niche", niche,
-                       "--output", "data/top5.json", "--compare", "data/compare.md"]
-        run_step(log, "trends", [sys.executable, "-m", "src.trends"] + trends_argv,
-                 args, module="src.trends", argv=trends_argv)
-        with open("data/top5.json", encoding="utf-8") as fh:
-            top5 = json.load(fh)["candidates"]
-        # Long-form uses #1 in depth; Shorts use #2 and #3 (or fewer if
-        # the top 5 is short). One trends run feeds both formats.
-        long_cands = top5[:long_count]
-        short_cands = top5[long_count:long_count + short_count]
-        with open("data/top5_long.json", "w", encoding="utf-8") as fh:
-            json.dump(long_cands, fh, indent=2)
-        with open("data/top5_shorts.json", "w", encoding="utf-8") as fh:
-            json.dump(short_cands, fh, indent=2)
-        # Style follows the niche ACTUALLY running this run (which --niche
-        # may override), not just the first configured niche — otherwise a
-        # finance topic under a history lock still gets history-mystery scripts.
-        niche_lower = niche.lower()
-        style = ("history_mystery"
-                 if ("history" in niche_lower and "myster" in niche_lower)
-                 else "general")
-        long_argv = ["--input", "data/top5_long.json", "--output", "data/scripts_long.json",
-                     "--format", "long", "--style", style, "--count", str(long_count)]
-        run_step(log, "scripts:long", [sys.executable, "-m", "src.script"] + long_argv,
-                 args, module="src.script", argv=long_argv)
-        short_argv = ["--input", "data/top5_shorts.json", "--output", "data/scripts_shorts.json",
-                      "--format", "short", "--style", style, "--count", str(short_count)]
-        run_step(log, "scripts:short", [sys.executable, "-m", "src.script"] + short_argv,
-                 args, module="src.script", argv=short_argv)
-        for fmt, scripts_file in (("long", "data/scripts_long.json"),
-                                  ("short", "data/scripts_shorts.json")):
+        if args.resume_reviewed:
+            validate_reviewed_scripts()
+            log_step(log, "script_review", "ok",
+                     "edited scripts passed pre-narration checks; approval recorded by --resume-reviewed")
+        else:
+            trends_argv = ["--input", args.trends_input, "--niche", niche,
+                           "--output", "data/top5.json", "--compare", "data/compare.md"]
+            run_step(log, "trends", [sys.executable, "-m", "src.trends"] + trends_argv,
+                     args, module="src.trends", argv=trends_argv)
+            with open("data/top5.json", encoding="utf-8") as fh:
+                top5 = json.load(fh)["candidates"]
+            # Long-form uses #1 in depth; Shorts use #2 and #3 (or fewer if
+            # the top 5 is short). One trends run feeds both formats.
+            long_cands = top5[:long_count]
+            short_cands = top5[long_count:long_count + short_count]
+            with open("data/top5_long.json", "w", encoding="utf-8") as fh:
+                json.dump(long_cands, fh, indent=2)
+            with open("data/top5_shorts.json", "w", encoding="utf-8") as fh:
+                json.dump(short_cands, fh, indent=2)
+            # Style follows the niche ACTUALLY running this run (which --niche
+            # may override), not just the first configured niche — otherwise a
+            # finance topic under a history lock still gets history-mystery scripts.
+            niche_lower = niche.lower()
+            style = (config.get("script_style") or "").strip() or (
+                "history_mystery" if ("history" in niche_lower and "myster" in niche_lower)
+                else "general")
+            if style not in {"general", "narrative", "history_mystery"}:
+                raise SystemExit(f"Unsupported script_style in config: {style}")
+            long_argv = ["--input", "data/top5_long.json", "--output", SCRIPT_REVIEW_FILES["long"],
+                         "--format", "long", "--style", style, "--count", str(long_count)]
+            run_step(log, "scripts:long", [sys.executable, "-m", "src.script"] + long_argv,
+                     args, module="src.script", argv=long_argv)
+            short_argv = ["--input", "data/top5_shorts.json", "--output", SCRIPT_REVIEW_FILES["short"],
+                          "--format", "short", "--style", style, "--count", str(short_count)]
+            run_step(log, "scripts:short", [sys.executable, "-m", "src.script"] + short_argv,
+                     args, module="src.script", argv=short_argv)
+            if review_required and not args.resume_reviewed:
+                state = {
+                    "status": "pending",
+                    "created_at": log["started_at"],
+                    "niche": niche,
+                    "long_count": long_count,
+                    "short_count": short_count,
+                    "script_style": style,
+                    "files": SCRIPT_REVIEW_FILES,
+                }
+                with open(SCRIPT_REVIEW_STATE, "w", encoding="utf-8") as fh:
+                    json.dump(state, fh, indent=2)
+                log_step(log, "script_review", "pending",
+                         f"edit {SCRIPT_REVIEW_FILES['long']} and {SCRIPT_REVIEW_FILES['short']}; "
+                         "resume with --resume-reviewed after approval")
+                log["status"] = "review_pending"
+                log["finished_at"] = datetime.now(timezone.utc).isoformat()
+                write_log(log)
+                print("Scripts are ready for manual review. Edit the files listed above, "
+                      "then run: python -m src.run --resume-reviewed")
+                return 0
+        for fmt, scripts_file in (("long", SCRIPT_REVIEW_FILES["long"]),
+                                  ("short", SCRIPT_REVIEW_FILES["short"])):
             outputs, qa_reports = build_format(log, fmt, scripts_file,
                                                config, niche, args)
             all_outputs.extend(outputs)
@@ -614,6 +744,11 @@ def main(argv=None):
         raise
     log["status"] = "ok"
     log["finished_at"] = datetime.now(timezone.utc).isoformat()
+    if args.resume_reviewed and os.path.exists(SCRIPT_REVIEW_STATE):
+        pending_review["status"] = "completed"
+        pending_review["completed_at"] = log["finished_at"]
+        with open(SCRIPT_REVIEW_STATE, "w", encoding="utf-8") as fh:
+            json.dump(pending_review, fh, indent=2)
     write_log(log)
     # Per-run manifest: render time, QA pass rate, upload status — one
     # glanceable metrics file per run (data/run_manifest.json).

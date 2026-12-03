@@ -167,6 +167,38 @@ class ResearchTests(unittest.TestCase):
         self.assertIn("1850", facts[0]["text"])
         self.assertTrue(facts[0]["source"]["url"].endswith("Q1"))
 
+    def test_parse_article_extract_adds_ordered_verbatim_source_facts(self):
+        extract = (
+            "== Overview ==\nThe first observatory opened in 1897. "
+            "Local engineers built its main telescope in the same decade. "
+            "The original dome remains in use today. [1]\n"
+            "== References ==\nThis bibliography entry should not become a fact."
+        )
+        facts = research.parse_article_extract(extract, "Example observatory")
+        self.assertEqual(len(facts), 3)
+        self.assertIn("1897", facts[0]["text"])
+        self.assertNotIn("bibliography", " ".join(f["text"] for f in facts).lower())
+        self.assertTrue(all(f["source"]["url"].endswith("Example_observatory")
+                            for f in facts))
+
+    def test_research_topic_merges_full_article_material(self):
+        summary = {"title": "Cuneiform", "extract": "Cuneiform was used to write languages.",
+                   "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Cuneiform"}}}
+        article = (
+            "== History ==\nCuneiform was used for administration and literature. "
+            "Scribes trained in specialized schools. The script was written on clay tablets. "
+            "Many tablets were preserved in archaeological sites."
+        )
+        with (mock.patch.object(research, "_search_titles", return_value=["Cuneiform"]),
+              mock.patch.object(research, "fetch_summary", return_value=summary),
+              mock.patch.object(research, "fetch_article_extract", return_value=article),
+              mock.patch.object(research, "search_wikidata", return_value="")):
+            result = research.research_topic("Cuneiform")
+        self.assertGreaterEqual(result["article_fact_count"], 4)
+        self.assertGreaterEqual(len(result["facts"]), 5)
+        self.assertTrue(all(f["source"]["url"].endswith("Cuneiform")
+                            for f in result["facts"]))
+
     def test_llm_template_tier_is_offline_and_sourced(self):
         facts = [{"text": "A fact.", "source": {"title": "W", "url": "http://x"}}]
         draft = research.llm_draft("topic", facts, tier="template")
@@ -304,13 +336,18 @@ class ThumbnailSaliencyTests(unittest.TestCase):
 class ConfigValidationTests(unittest.TestCase):
     def test_validate_catches_bad_types(self):
         errors = config.validate_config({"narrator_speed": "fast", "niches": "x",
-                                         "series_enabled": "yes"})
+                                         "series_enabled": "yes",
+                                         "script_review_required": "yes"})
         self.assertTrue(any("narrator_speed" in e for e in errors))
         self.assertTrue(any("niches" in e for e in errors))
         self.assertTrue(any("series_enabled" in e for e in errors))
+        self.assertTrue(any("script_review_required" in e for e in errors))
 
     def test_validate_passes_good_config(self):
-        self.assertEqual(config.validate_config(config.load_config("config.yaml")), [])
+        shipped = config.load_config("config.yaml")
+        self.assertEqual(config.validate_config(shipped), [])
+        self.assertEqual(shipped["script_style"], "narrative")
+        self.assertTrue(shipped["script_review_required"])
 
     def test_nested_brand_parses_in_fallback(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as fh:

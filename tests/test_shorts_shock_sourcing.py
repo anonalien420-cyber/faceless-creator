@@ -87,6 +87,8 @@ def _route(url):
         return "search", decoded.split("srsearch=", 1)[1].split("&", 1)[0]
     if "/page/summary/" in decoded:
         return "summary", decoded.rsplit("/", 1)[-1].replace("_", " ")
+    if "prop=extracts" in decoded:
+        return "article", decoded.split("titles=", 1)[1].split("&", 1)[0].replace("_", " ")
     if "wbsearchentities" in decoded:
         return "wd_search", decoded.split("search=", 1)[1].split("&", 1)[0]
     if "Special:EntityData/" in decoded:
@@ -94,18 +96,21 @@ def _route(url):
     raise AssertionError(f"unexpected research URL: {url}")
 
 
-def fake_network(search_hits=None, summaries=None, wd_search=None, wd_entities=None):
+def fake_network(search_hits=None, summaries=None, wd_search=None, wd_entities=None,
+                 article_extracts=None):
     """A stand-in for research._get_json (Wikipedia + Wikidata, no live calls).
 
     search_hits: {query (lowercase): [page titles]} — a query that is not
     listed returns NO hits, exactly like a real full-topic search for a
     composite topic. summaries: {page title: REST summary JSON}.
-    wd_search: {query (lowercase): QID}; wd_entities: {QID: EntityData}.
+    wd_search: {query (lowercase): QID}; wd_entities: {QID: EntityData};
+    article_extracts: {page title: plaintext article extract}.
     """
     search_hits = search_hits or {}
     summaries = summaries or {}
     wd_search = wd_search or {}
     wd_entities = wd_entities or {}
+    article_extracts = article_extracts or {}
 
     def _get_json(url, headers=None, timeout=20):
         kind, key = _route(url)
@@ -114,6 +119,9 @@ def fake_network(search_hits=None, summaries=None, wd_search=None, wd_entities=N
             return {"query": {"search": [{"title": t} for t in titles]}}
         if kind == "summary":
             return summaries.get(key, {})
+        if kind == "article":
+            return {"query": {"pages": {"1": {
+                "title": key, "extract": article_extracts.get(key, "")}}}}
         if kind == "wd_search":
             qid = wd_search.get(key.lower(), "")
             return {"search": [{"id": qid}] if qid else []}

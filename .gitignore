@@ -44,6 +44,7 @@ data/seo.json
 data/thumbnails.json
 data/top5*.json
 data/scripts*.json
+data/script_review_pending.json
 data/compare.md
 data/weekly_review*
 data/review_history.json

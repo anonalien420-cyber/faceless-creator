@@ -61,11 +61,56 @@ python -m src.trends --manual-only --input data/trends_input.example.json
 # 3. Scripts for the top 3:
 python -m src.script --input data/top5.json
 #    -> data/scripts.json (also works directly from the example file)
+#    For sourced, suspense-led narrative writing:
+python -m src.script --input data/top5.json --style narrative
 # 4. Full run for one niche (dry-run upload by default):
 python -m src.run
 #    Uses the locked niche (or the top-ranked niche with data). Pass
 #    --niche "personal finance" to override for a single run.
 ```
+
+### Sourced narrative scripts
+
+`--style narrative` builds a curiosity-led story from sourced facts: a
+strong opening detail, staged evidence beats, short questions that pull
+into the next beat, an evidence-backed payoff, and a closing tease. It
+uses researched facts verbatim rather than inventing dates, names, or
+explanations to pad the script. Research now reads the Wikipedia summary
+and a bounded full-article extract (up to 50,000 characters / 80 fact
+sentences) plus Wikidata, giving long-form drafts more sourced material.
+Every extracted claim retains its article URL; verify the article context
+before publishing. Research is controlled by `research_enabled` in
+`config.yaml` (currently enabled); if research returns too little evidence,
+the draft is marked `needs_more_research`
+instead of being padded with filler.
+The QA gate blocks narrative scripts with missing sources or fewer than
+two sourced facts, and long-form drafts that do not meet the minimum
+researched length. A human still needs to verify the cited sources and
+their context before publishing. To use this style in the orchestrated
+daily pipeline, the shipped `config.yaml` now selects `script_style: narrative`
+by default. Long-form narratives may need more candidate research facts
+before they can pass QA. Use
+`--style history_mystery` for the stricter history-mystery format, or
+`--style general` for the existing general template.
+
+### Review scripts before narration
+
+For a manual approval checkpoint in the full pipeline, run:
+
+```bash
+python -m src.run --review-scripts
+# Review/edit data/scripts_long.json and data/scripts_shorts.json
+python -m src.run --resume-reviewed
+```
+
+The first command generates scripts and stops before narration, video
+rendering, QA, or upload. The second treats your edit as approval, checks
+the script metadata and sources, then continues. If checks fail, it stops
+before narration and explains what needs attention. Both the narrative
+style and review gate are defaults in the shipped `config.yaml`; ordinary
+`python -m src.run` runs therefore pause for review. To bypass the review
+for one run, pass `--skip-script-review`. Narrator voice and pacing still
+come from `config.yaml` and remain consistent across the resumed run.
 
 The demo example file is clearly marked EXAMPLE — its titles and any
 figures are placeholders, not real stats. Replace it with
@@ -198,27 +243,27 @@ Why both formats:
 - **Shorts are for reach and traction** — 1080×1920, 30–60 seconds,
   from topics #2 and #3. Shorts are where new viewers discover you.
 
-One daily run (`src/run.py`) does both: trends run once for the chosen
-niche, the #1 topic becomes the long video, #2 and #3 become the
-Shorts, and every output goes through the same narrator/music
-pipeline, the same QA gate below, and its own peak-time schedule.
-**Traction is not guaranteed** — cadence and quality help, but no
-schedule promises views.
+A full run (`src/run.py`) handles both formats: trends run once for the
+chosen niche, the #1 topic becomes the long-form script, #2 and #3 become
+Shorts, and after script approval every output goes through the same
+narrator/music pipeline and QA gate. The shipped config requires script
+approval before narration. The scheduled GitHub workflow therefore
+creates a review-checkpoint artifact; download it, edit the scripts in
+your repository workspace, and resume there. **Traction is not guaranteed**
+— cadence and quality help, but no schedule promises views.
 
-## Peak-time publishing: render in the morning, publish at peak
+## Peak-time publishing: render after script review
 
-Daily flow, 1 long + 2 Shorts per day, one niche per run:
-1. **Morning render** — the GitHub workflow runs at 12:00 UTC
-   (06:00 CST / 07:00 CDT Chicago), so rendering finishes well before
-   the peak windows.
-2. **Peak publish** — the upload step uses `--publish-at-peak`:
-   each video uploads as private with YouTube's `publishAt` set to
-   its own next peak window (see `src/scheduler.py`), and YouTube
-   publishes it at that time. Shorts and long-form have separate
-   windows (below).
-3. **Manual review by default** — without `--publish-at-peak`, an
-   upload stays unlisted for you to review. Without `UPLOAD_ENABLED`,
-   everything dry-runs and nothing is posted.
+After approval, the resumed run renders 1 long + 2 Shorts (one niche per
+run) and can schedule uploads at the next peak window:
+1. **Review scripts first** — the default checkpoint prevents narration
+   until you explicitly resume with `--resume-reviewed`.
+2. **Peak publish** — if upload is enabled and you pass `--publish-at-peak`,
+   each video uploads as private with YouTube's `publishAt` set to its own
+   next peak window (see `src/scheduler.py`). Shorts and long-form have
+   separate windows (below).
+3. Without `UPLOAD_ENABLED` and `--upload`, the resumed run remains a
+   dry-run and nothing is posted.
 
 Defaults in `config.yaml` (`peak_windows`, `channel_timezone`):
 - Shorts: weekdays 12:00–14:00 (midday) and 17:00–20:00 (evening),
@@ -559,9 +604,9 @@ exaggeration, invented numbers, or misleading framing.
 - `src.upload` refuses to upload unless `UPLOAD_ENABLED=true`.
 - `src.run` defaults to `--dry-run` for uploads; pass `--upload` (and
   optionally `--publish-at-peak`) to actually post.
-- The GitHub workflow runs daily at 12:00 UTC and on manual dispatch
-  (niche + publish_at_peak inputs), but its upload only happens with
-  `secrets.UPLOAD_ENABLED == 'true'`.
+- The GitHub workflow runs daily at 12:00 UTC and on manual dispatch,
+  generates a script-review artifact, and pauses before narration by default.
+  Resume locally after approval; upload still requires `UPLOAD_ENABLED=true`.
 - Upload failures fail the run loudly (non-zero exit + `data/run_log.json`),
   never a silent green run.
 
@@ -573,7 +618,7 @@ src/
   config.py                  # minimal YAML-subset loader (stdlib)
   trends.py                  # YouTube/Reddit/TikTok/Facebook/Google compare + niche ranking
   scheduler.py               # next peak window per niche/format (+ review shift)
-  script.py                  # original Short + long-form scripts (hooks, chapters)
+  script.py                  # sourced narrative + other styles (hooks, evidence beats, payoff)
   narrate.py                 # voice tiers (Edge / Kokoro / ElevenLabs) + rate/pacing
   music.py                   # trending-style royalty-free music matching + mixing
   video.py                   # HD stock video/images, crossfades, captions, colour grade, pacing pass
@@ -582,7 +627,7 @@ src/
   qa.py                      # QA gate: ffprobe/ffmpeg checks + one-retry auto-fixes
   review.py                  # weekly self-review, safe-bounded auto-corrections
   upload.py                  # YouTube upload, unlisted default, --publish-at-peak, --auto-public (off)
-  run.py                     # orchestrator: 1 long + 2 Shorts, QA gate, thumbnails, SEO, review queue
+  run.py                     # orchestrator with default script-review checkpoint before narration
 data/
   trends_input.example.json  # EXAMPLE demo input (not real stats)
   top5.json                  # generated: top 5 + top 2 per source + audio profile
@@ -602,7 +647,7 @@ data/
   review_history.json        # generated: review before/after values (reversibility)
   video_stats.example.json   # EXAMPLE manual stats format for review.py
   run_log.json               # generated: per-step log (incl. music match, voice/tier)
-.github/workflows/daily.yml  # morning render (1 long + 2 Shorts), peak publish, upload opt-in only
+.github/workflows/daily.yml  # daily script-review artifact; local approval/resume before production
 .github/workflows/weekly-review.yml  # Sunday self-review, safe bounds only
 ```
 
