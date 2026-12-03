@@ -46,6 +46,64 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install Python deps
         run: pip install -r requirements.txt
+      - name: Cache Kokoro-82M model (Hugging Face)
+        uses: actions/cache@v4
+        with:
+          # First narration downloads hexgrad/Kokoro-82M (~330 MB:
+          # kokoro-v1_0.pth + config.json + voices/bm_george.pt) into the
+          # HF hub cache; caching it keeps later runs from re-downloading.
+          # Shared with tests.yml (same key). Bump -v1 only if the pinned
+          # kokoro version or model repo changes.
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1-${{ runner.os }}
+      - name: Install Kokoro TTS (locked narrator, open-weight, $0)
+        run: |
+          set -euo pipefail
+          # CPU-only torch first: kokoro needs torch>=2.0, and the default
+          # PyPI wheel drags in multi-GB CUDA packages these runners never
+          # use — the CPU index keeps the install fast (~200 MB).
+          pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          # kokoro = open-weight TTS engine (channel lock: bm_george);
+          # soundfile = writes its 24 kHz audio to the pipeline's .mp3s.
+          pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
+          # misaki's English G2P auto-downloads this small spacy model on
+          # first use; installing it here keeps narration time predictable.
+          python -m spacy download en_core_web_sm
+      - name: Pre-download Kokoro-82M + smoke-test locked narrator (bm_george)
+        run: |
+          set -euo pipefail
+          # Warms the cached HF model AND proves the pipeline's narration
+          # step works before the run spends time on trends/scripts/renders:
+          # this invokes the exact narration entry point run.py uses
+          # (python -m src.narrate) with the shipped config.yaml
+          # (narrator_tier local, narrator_voice bm_george, speed 0.9) and
+          # asserts the engine that really synthesized is Kokoro bm_george.
+          # If Kokoro cannot load, this fails HERE — loudly; narration
+          # never falls back to Edge TTS or ships another voice silently.
+          mkdir -p data
+          printf '%s' '[{"rank": 1, "topic": "Kokoro smoke test", "text": "The locked narrator of The Deep Scan is online."}]' > data/kokoro_smoke.json
+          python -m src.narrate --input data/kokoro_smoke.json --outdir data/audio_smoke
+          python - <<'PY'
+          import json, subprocess
+          with open("data/run_log.json", encoding="utf-8") as fh:
+              steps = json.load(fh).get("steps", [])
+          details = [s["detail"] for s in steps
+                     if str(s.get("step", "")).startswith("narrate:")
+                     and isinstance(s.get("detail"), dict)]
+          used = [d["used"] for d in details]
+          assert used and all(u == "kokoro (bm_george)" for u in used), \
+              f"locked-narrator smoke test failed: expected ['kokoro (bm_george)'], got {used}"
+          d = details[0]
+          audio = "data/audio_smoke/01-kokoro-smoke-test.mp3"
+          dur = subprocess.run(
+              ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+               "-of", "default=noprint_wrappers=1:nokey=1", audio],
+              capture_output=True, text=True).stdout.strip()
+          proof = f"engine={d['used']} voice={d['voice']} tier={d['tier']} speed={d['speed']} audio={audio} duration={dur}s"
+          print("Locked narrator OK:", proof)
+          print(f"::notice title=Locked narrator proof (Kokoro bm_george)::smoke render via python -m src.narrate with shipped config.yaml: {proof}")
+          PY
+          rm -rf data/audio_smoke data/kokoro_smoke.json data/run_log.json data/cache.json
       - name: Run pipeline (dry-run upload unless UPLOAD_ENABLED)
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}

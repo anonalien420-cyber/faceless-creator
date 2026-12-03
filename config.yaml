@@ -77,12 +77,21 @@ upload_mode: "draft"
 channel_name: "The Deep Scan"
 
 # --- Narration: human-sounding voice tiers ---
-# narrator_tier: "free" (default, Edge TTS neural voices + SSML prosody),
-#   "local" (Kokoro open-weight if installed, else Edge TTS fallback),
+# narrator_tier: "free" (Edge TTS neural voices + rate/pacing),
+#   "local" (Kokoro open-weight — the channel's locked narrator; FAILS
+#     loudly if Kokoro cannot load, never a silent Edge TTS fallback),
 #   "paid" (ElevenLabs, requires ELEVENLABS_API_KEY — never default).
-narrator_voice: "en-US-ChristopherNeural"
-narrator_tier: "free"
-narrator_speed: 1.0
+# LOCKED NARRATOR (user choice, 2026-11-03): Kokoro "bm_george" — British
+# male storyteller, speed 0.9 — open-weight and free, so the $0 budget
+# holds. Every output narrates with it, long-form and Shorts alike. The
+# voice ACTUALLY used is recorded per clip in data/run_log.json and per
+# run in data/run_manifest.json ("narration" block + per-video
+# narration_voice), so a wrong voice can never ship unnoticed. GitHub
+# Actions installs Kokoro (CPU torch) and caches the hexgrad/Kokoro-82M
+# model download — see .github/workflows/daily.yml and tests.yml.
+narrator_voice: "bm_george"
+narrator_tier: "local"
+narrator_speed: 0.9
 narrator_pause_ms: 350
 
 # --- Music: trending-STYLE matching, royalty-free only ---

@@ -1,19 +1,25 @@
 """Narrate scripts with the most human-sounding voice available, by tier.
 
-Voice tiers (config: narrator_tier, default "free"):
+Voice tiers (config: narrator_tier; the shipped config.yaml runs "local"):
 - Tier 1, free — Edge TTS neural voices (en-US-ChristopherNeural /
   en-US-AriaNeural) with a configurable speaking rate and punctuation
   pacing (short beats at commas, longer ones at sentence ends). edge-tts
   does not accept custom SSML, so rate is set via its rate parameter, not
-  markup. This is the default and needs no key. It is the closest free
-  option to a human voice, but no AI voice is indistinguishable from a
-  human — do not claim it is.
-- Tier 2, free/local — Kokoro (open-weight, often more natural than
-  Edge TTS) if installed (`pip install kokoro`). If Kokoro is not
-  installed, this tier falls back to Edge TTS with a warning, because
-  shipping narration matters more than failing on a missing optional
-  package. Explicit `local` tier + missing Kokoro still falls back;
-  see README for install steps.
+  markup. Needs no key. It is the closest free option to a human voice,
+  but no AI voice is indistinguishable from a human — do not claim it is.
+- Tier 2, free/local — Kokoro (open-weight, runs on CPU, $0): the
+  channel's LOCKED NARRATOR since 2026-11-03 — voice "bm_george", a
+  British male storyteller, at speed 0.9 — for every output, long-form
+  and Shorts alike. This tier NEVER falls back: if Kokoro is not
+  installed, the configured voice is not a Kokoro voice, or synthesis
+  fails, the narration step FAILS loudly. A run that cannot produce the
+  locked voice must not quietly ship Edge TTS (or any other voice) in
+  its place — the wrong narrator shipping unnoticed is exactly what the
+  lock forbids. Install: `pip install kokoro soundfile`; the GitHub
+  Actions workflows install it with CPU-only torch and cache the
+  hexgrad/Kokoro-82M model download (see .github/workflows/daily.yml).
+  The voice actually used is recorded per clip in data/run_log.json and
+  summarized per run in data/run_manifest.json (see run.py).
 - Tier 3, optional paid — ElevenLabs (or PlayHT-style) when an API key
   is set (ELEVENLABS_API_KEY env var). Never required, never default.
   If tier "paid" is requested but no key is set, this FAILS loudly
@@ -173,24 +179,95 @@ def narrate_edge(text, voice, output, speed):
     return f"edge-tts CLI (rate {rate}, sentence timings)"
 
 
+# Kokoro voice IDs follow <lang><gender>_<name>: lang a = American
+# English, b = British English; gender f/m. The channel's locked narrator
+# (2026-11-03) is "bm_george" — British male storyteller. Anything that
+# does not match this shape is NOT a Kokoro voice, and the local tier
+# refuses to silently substitute one (that is how a wrong voice ships).
+KOKORO_VOICE_RE = re.compile(r"^[ab][fm]_")
+# Open-weight model, free to download and run ($0 budget preserved).
+KOKORO_REPO_ID = "hexgrad/Kokoro-82M"
+# One pipeline per language code, reused across clips in the same process
+# (loading the model takes seconds; do not pay it per script).
+_KOKORO_PIPELINES = {}
+
+
+def _kokoro_pipeline(lang_code):
+    if lang_code not in _KOKORO_PIPELINES:
+        from kokoro import KPipeline
+        _KOKORO_PIPELINES[lang_code] = KPipeline(lang_code=lang_code,
+                                                 repo_id=KOKORO_REPO_ID)
+    return _KOKORO_PIPELINES[lang_code]
+
+
 def narrate_kokoro(text, voice, output, speed):
-    """Kokoro open-weight TTS (local, free). Voice names are Kokoro voices
-    (e.g. af_heart, am_adam); the config voice is passed through only if
-    it looks like a Kokoro voice, otherwise Kokoro's default is used."""
-    import soundfile as sf
-    from kokoro import KPipeline
-    lang = "a"  # American English
-    pipeline = KPipeline(lang_code=lang)
-    kokoro_voice = voice if re.match(r"^[ab][fm]_", voice or "") else "af_heart"
-    audio_chunks = []
-    for _, _, audio in pipeline(text, voice=kokoro_voice, speed=speed):
-        audio_chunks.append(audio)
-    if not audio_chunks:
-        raise RuntimeError("Kokoro produced no audio")
+    """Kokoro open-weight TTS (local, free) — the channel's locked narrator.
+
+    FAILS LOUDLY: bm_george is the locked narrator, so this function
+    refuses to substitute anything else. A voice that is not a Kokoro
+    voice ID, a missing kokoro/soundfile install, or a synthesis failure
+    all raise — failing the narration step — instead of quietly shipping
+    Edge TTS or a different Kokoro voice.
+
+    Kokoro yields per-chunk audio (24 kHz) plus predicted per-token
+    durations; those become the <output>.timings.json sidecar (word +
+    sentence cues) so karaoke captions keep working exactly as they did
+    with Edge TTS word timings.
+    """
+    if not KOKORO_VOICE_RE.match(voice or ""):
+        raise RuntimeError(
+            f"narrator_tier='local' requires a Kokoro voice ID such as "
+            f"bm_george or af_heart (<a|b><f|m>_<name>), got {voice!r}. "
+            "Refusing to silently substitute a different voice — the locked "
+            "narrator must ship. (Kokoro-82M ships English voices only; for "
+            "another language set narrator_tier: \"free\" and an edge-tts voice.)")
+    try:
+        import soundfile as sf
+
+        # Voice prefix selects the language pipeline: 'a' American English,
+        # 'b' British English (bm_george is British — wrong lang_code would
+        # phonemize with the wrong dictionary).
+        pipeline = _kokoro_pipeline(voice[0])
+    except ImportError as exc:
+        raise RuntimeError(
+            f"narrator_tier='local' but Kokoro cannot load ({exc}). Install "
+            "it with `pip install kokoro soundfile` (GitHub Actions: see the "
+            "Kokoro steps in .github/workflows/daily.yml + tests.yml). "
+            "Refusing to fall back to Edge TTS — the locked narrator "
+            "(bm_george) must ship, so this run fails instead.") from exc
     import numpy as np
-    combined = np.concatenate(audio_chunks)
+    chunks, words, sentences = [], [], []
+    offset = 0.0
+    for result in pipeline(text, voice=voice, speed=speed):
+        audio = result.audio
+        if audio is None:
+            continue
+        pcm = np.asarray(audio.detach().cpu() if hasattr(audio, "detach") else audio,
+                         dtype="float32")
+        duration = len(pcm) / 24000.0
+        sentences.append({"text": (result.graphemes or "").strip(),
+                          "start": offset, "end": offset + duration})
+        # Kokoro predicts per-token start/end (seconds within this chunk);
+        # shift by the audio already emitted to get absolute word timings.
+        for tok in result.tokens or []:
+            start, end = getattr(tok, "start_ts", None), getattr(tok, "end_ts", None)
+            if start is not None and end is not None and (tok.text or "").strip():
+                words.append({"text": tok.text,
+                              "start": offset + float(start),
+                              "end": offset + float(end)})
+        chunks.append(pcm)
+        offset += duration
+    if not chunks:
+        raise RuntimeError(f"Kokoro produced no audio for {output!r} — "
+                           "refusing to ship silence or fall back to another voice.")
+    combined = np.concatenate(chunks)
     sf.write(output, combined, 24000)
-    return f"kokoro ({kokoro_voice})"
+    timings = {"sentences": sentences}
+    if words:
+        timings["words"] = words
+    with open(output + ".timings.json", "w", encoding="utf-8") as fh:
+        json.dump(timings, fh)
+    return f"kokoro ({voice})"
 
 
 def narrate_elevenlabs(text, voice, output):
@@ -231,6 +308,19 @@ def append_run_log(step, detail):
             json.dump(log, fh, indent=2)
     except Exception as exc:
         print(f"WARNING: could not append to run log ({exc})", file=sys.stderr)
+
+
+def _ci_annotation(level, title, message):
+    """Emit a GitHub Actions workflow-command annotation (no-op outside
+    CI) so the voice ACTUALLY used is verifiable straight from the run
+    summary/API, without digging through raw logs. Channel lock: every
+    clip's annotation must read kokoro (bm_george); a narration failure
+    is annotated as an error — the locked narrator never ships silently
+    replaced, and never fails silently either."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    text = str(message).replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+    print(f"::{level} title={title}::{text}")
 
 
 def main(argv=None):
@@ -280,6 +370,9 @@ def main(argv=None):
             append_run_log(f"narrate:{script['topic']}",
                            {"voice": voice, "tier": tier, "used": "cached",
                             "speed": speed, "pause_ms": pause_ms})
+            _ci_annotation("notice", "narration (cache hit)",
+                           f"{script['topic']} — voice={voice} tier={tier} "
+                           f"speed={speed} used=cached (same voice/tier key)")
             continue
         plain = humanize_text(script["text"], pause_ms=pause_ms)
         used = ""
@@ -288,12 +381,12 @@ def main(argv=None):
                 # Paid tier is explicit: no silent downgrade on missing key.
                 used = narrate_elevenlabs(plain, voice, output)
             elif tier == "local":
-                try:
-                    used = narrate_kokoro(plain, voice, output, speed)
-                except ImportError:
-                    print("WARNING: Kokoro not installed; falling back to Edge TTS "
-                          "(pip install kokoro for the local tier).", file=sys.stderr)
-                    used = narrate_edge(plain, voice, output, speed)
+                # Locked-narrator guarantee (channel lock 2026-11-03:
+                # Kokoro bm_george, speed 0.9): NO fallback. If Kokoro
+                # cannot load or synthesize, narrate_kokoro raises and
+                # this step fails loudly (exit 1) — Edge TTS or any other
+                # voice never silently ships in place of the locked one.
+                used = narrate_kokoro(plain, voice, output, speed)
             else:  # free (default): Edge TTS neural voice + rate/pacing
                 if shutil.which("edge-tts"):
                     used = narrate_edge(plain, voice, output, speed)
@@ -310,12 +403,19 @@ def main(argv=None):
                         used = "pyttsx3 (robotic fallback — install edge-tts for a natural voice)"
         except Exception as exc:
             print(f"ERROR: Narration failed for {script['topic']}: {exc}", file=sys.stderr)
+            _ci_annotation("error", "narration FAILED — locked narrator not delivered",
+                           f"{script['topic']} (tier={tier}, voice={voice}): {exc}")
             return 1
         if not _check_audio(output, script["topic"]):
+            _ci_annotation("error", "narration FAILED — audio check",
+                           f"{script['topic']}: {output} is empty/silent")
             return 1
         detail = {"voice": voice, "tier": tier, "used": used,
                   "speed": speed, "pause_ms": pause_ms}
         append_run_log(f"narrate:{script['topic']}", detail)
+        _ci_annotation("notice", "narration",
+                       f"{script['topic']} — voice={voice} tier={tier} "
+                       f"speed={speed} used={used}")
         if cache_enabled:
             cache.mark_cached("narration", key, output)
         print(f"Narrated -> {output} [{used}, tier={tier}]")

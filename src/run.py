@@ -621,6 +621,41 @@ def main(argv=None):
     return 0
 
 
+def _narration_summary(log):
+    """The narration voice/engine ACTUALLY used this run, for the manifest.
+
+    narrate.py appends one `narrate:<topic>` run-log entry per clip with
+    {voice, tier, used, speed, pause_ms} — `used` names the engine that
+    really synthesized the clip (e.g. "kokoro (bm_george)", or "cached"
+    when the same voice/tier key hit the narration cache). Summarizing
+    those entries makes the shipped narrator verifiable per run: the
+    channel lock (Kokoro bm_george) must show up here, and any mixed or
+    unexpected voice is visible at a glance. {} when nothing narrated."""
+    entries = [s.get("detail") for s in log.get("steps", [])
+               if str(s.get("step", "")).startswith("narrate:")
+               and isinstance(s.get("detail"), dict)]
+    if not entries:
+        return {}
+
+    def _uniq(key):
+        return sorted({str(e.get(key, "")) for e in entries})
+
+    speeds = sorted({e.get("speed") for e in entries
+                     if isinstance(e.get("speed"), (int, float))})
+    return {"clips": len(entries), "tier": _uniq("tier"), "voice": _uniq("voice"),
+            "engine_used": _uniq("used"), "speed": speeds}
+
+
+def _narration_by_topic(log):
+    """Per-topic narration detail from the run log (voice actually used)."""
+    by_topic = {}
+    for s in log.get("steps", []):
+        step = str(s.get("step", ""))
+        if step.startswith("narrate:") and isinstance(s.get("detail"), dict):
+            by_topic[step.split(":", 1)[1]] = s["detail"]
+    return by_topic
+
+
 def _write_manifest(log, outputs, niche, args):
     """Write data/run_manifest.json with per-run production metrics."""
     qa_pass = sum(1 for o in outputs if o.get("qa_report"))
@@ -635,20 +670,28 @@ def _write_manifest(log, outputs, niche, args):
                     feedback_by_topic[entry.get("topic", "")] = entry
         except (OSError, ValueError):
             pass
+    narrated = _narration_by_topic(log)
     uploads = []
     for o in outputs:
         fb = feedback_by_topic.get(o["script"]["topic"], {})
+        narr = narrated.get(o["script"]["topic"], {})
         uploads.append({"video": o["video"], "format": o["format"],
                         "title": o.get("upload_title", ""),
                         "scheduled_peak": o.get("scheduled_peak", ""),
                         "uploaded": bool(args.upload),
                         "video_id": fb.get("video_id", ""),
-                        "upload_status": fb.get("upload_status", "")})
+                        "upload_status": fb.get("upload_status", ""),
+                        # Voice ACTUALLY used for this video's narration
+                        # (channel lock: kokoro bm_george) — verifiable
+                        # per output, not just per run.
+                        "narration_voice": narr.get("voice", ""),
+                        "narration_engine": narr.get("used", "")})
     manifest = {
         "started_at": log.get("started_at"),
         "finished_at": log.get("finished_at"),
         "niche": niche,
         "status": log.get("status"),
+        "narration": _narration_summary(log),
         "videos": len(outputs),
         "qa_passed": qa_pass,
         "qa_pass_rate": round(qa_pass / len(outputs), 3) if outputs else 0.0,
