@@ -366,6 +366,15 @@ def write_review_queue(outputs, niche, config, args, seo_entries, thumb_map):
                          f"sources: {script.get('sources', [])}; "
                          f"dropped_unverified: {script.get('dropped_unverified', [])} "
                          "— VERIFY sources against the real record before publishing.")
+            # The shock hook is the one concrete claim the video opens
+            # with: show the reviewer exactly what ships, and which page
+            # research resolved a composite trend topic to.
+            hook = script.get("shock_hook") or {}
+            lines.append(f"- Shock hook (opening line): {hook.get('text') or 'NONE — QA blocks this video'}"
+                         f" — source: {hook.get('source') or 'none'}"
+                         + (f"; research entity: {script['research_page_title']}"
+                            f" (query {script.get('research_query', '')!r})"
+                            if script.get("research_page_title") else ""))
         lines.append(f"- SEO titles: {', '.join(seo.get('titles', []))}")
         lines.append(f"- Tags: {', '.join(seo.get('tags', []))}")
         lines.append(f"- Pinned-comment question: {seo.get('pinned_comment', '')}")

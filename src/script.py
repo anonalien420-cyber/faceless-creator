@@ -889,6 +889,26 @@ def record_topics(topics, path="data/topic_history.json", now=None):
 
 
 # ----------------------------------------------------- research (Phase 2)
+def _refit_short(script):
+    """Re-fit a Short after its opening line changed (research hook).
+
+    The sourced shock fact REPLACES the generic opening line and the
+    body is trimmed back to the word budget the builder landed on, so a
+    researched Short stays a 30-60s Short instead of growing past it.
+    Beats and the sections that mirror them stay in step.
+    """
+    beats = list(script.get("beats") or [])
+    target = int(script.get("word_count") or 150)
+    text, fitted = _fit_short(script.get("hook", ""), beats,
+                              script.get("cta", ""), target)
+    script["beats"] = fitted
+    script["text"] = text
+    sections = script.get("sections") or []
+    if len(sections) == len(fitted):
+        for section, beat in zip(sections, fitted, strict=True):
+            section["text"] = beat
+
+
 def apply_research(script, research):
     """Fill a history-mystery script's sources + shock hook from verified
     Wikipedia/Wikidata research, WITHOUT inventing anything.
@@ -896,7 +916,9 @@ def apply_research(script, research):
     - Replaces the placeholder `sources` with the real {title, url} sources
       research found (only when research actually returned sources).
     - Sets the shock hook to research's sourced shock_candidate when the
-      script has none, and makes it the opening hook line.
+      script has none, and makes it the opening hook line. On a Short the
+      shock fact replaces the generic opening line and the body is
+      re-fitted to the same word budget (see _refit_short).
     - Appends verified facts to the first KNOWN section so the evidence
       section carries real, sourced content.
 
@@ -926,8 +948,10 @@ def apply_research(script, research):
         script["shock_hook"] = {"text": shock["text"], "tier": "KNOWN",
                                 "source": shock_source}
         script["hook"] = shock["text"]
-        # Lead the body with the sourced shock fact.
-        if script.get("text") and not script["text"].startswith(shock["text"]):
+        if script.get("format") == "short":
+            _refit_short(script)
+        elif script.get("text") and not script["text"].startswith(shock["text"]):
+            # Lead the body with the sourced shock fact.
             script["text"] = shock["text"] + " " + script["text"]
     # Enrich the first KNOWN section with verified facts (sourced).
     facts = research.get("facts") or []
@@ -937,6 +961,12 @@ def apply_research(script, research):
             section["text"] = (section.get("text", "") + " " + addition).strip()
             break
     script["research_provider"] = research.get("provider", "none")
+    # Which entity the verified facts actually came from — visible in the
+    # script JSON and the review queue instead of being buried.
+    if research.get("query"):
+        script["research_query"] = research["query"]
+    if research.get("page_title"):
+        script["research_page_title"] = research["page_title"]
     script["word_count"] = len(script.get("text", "").split())
     return script
 
