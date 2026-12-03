@@ -108,7 +108,7 @@ _BOOL_KEYS = ("series_enabled", "research_enabled", "topic_memory",
               "trend_velocity", "cache_enabled", "captions_karaoke", "scene_broll",
               "analytics_enabled", "verify_upload", "show_citations",
               "publish_learning", "loop_ending", "cover_frame",
-              "engagement_drafts", "auto_backup")
+              "engagement_drafts", "auto_backup", "script_review_required")
 
 
 def _strip_comment(value):

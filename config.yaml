@@ -192,8 +192,8 @@ captions_safe_zone: 0.25
 transitions: "varied"
 
 # --- Research + topic memory (Phase 2, all $0 / key-less) ---
-# research_enabled: pull verified Wikipedia/Wikidata facts + real sources
-#   into the KNOWN tier and shock hook. ON by default: with it off the
+# research_enabled: pull sourced facts from Wikipedia summaries + bounded
+#   full-article extracts and Wikidata. ON by default: with it off the
 #   daily run ships the HISTORY_SOURCES_PLACEHOLDER and the QA accuracy
 #   gate blocks upload (run #32). Network failure is non-fatal — the
 #   placeholder stays and QA still blocks, never a silent pass.
@@ -201,6 +201,12 @@ transitions: "varied"
 # topic_memory: skip topics already covered in the last topic_memory_days.
 # trend_velocity: score trends by views-per-day velocity + recency decay.
 research_enabled: true
+# Default script style: source-led suspense, staged evidence, factual payoff,
+# and a closing tease. Switch to general or history_mystery to override.
+script_style: narrative
+# Pause full pipeline runs after script generation for human edits/approval.
+# Continue only with: python -m src.run --resume-reviewed
+script_review_required: true
 research_language: "en"
 research_llm_tier: "template"
 topic_memory: true

@@ -319,9 +319,43 @@ def check_accuracy(script):
         checks.append({"check": name, "status": "pass" if passed else "fail",
                        "detail": detail})
 
-    if not script or script.get("style") != "history_mystery":
+    if not script:
+        add("accuracy_applies", True, "no full script supplied; accuracy checklist not applicable")
+        return checks
+    if script.get("style") == "narrative":
+        filled, sources = sources_filled(script)
+        add("narrative_sources_filled", filled,
+            f"{len(sources)} source(s) listed" if filled else
+            "narrative has no real sources; gather and verify evidence before publishing")
+        facts = script.get("facts_used") or []
+        facts_ok = len(facts) >= 2 and all(
+            isinstance(f, dict) and isinstance(f.get("source"), dict)
+            and f["source"].get("title") for f in facts)
+        add("narrative_facts_sourced", facts_ok,
+            f"{len(facts)} sourced facts available" if facts_ok else
+            f"only {len(facts)} sourced fact(s); gather at least two before publishing")
+        invalid = [f.get("source", {}).get("title", "unknown") for f in facts
+                   if isinstance(f, dict) and isinstance(f.get("source"), dict)
+                   and not (_url_looks_valid(f["source"].get("url", ""))
+                            or f["source"].get("no_public_url"))]
+        add("narrative_source_urls_valid", not invalid,
+            "all sources have a valid URL or are marked no-public-URL"
+            if not invalid else f"source(s) need a valid URL or no-public-URL flag: {invalid}")
+        add("narrative_human_fact_check", not script.get("needs_research", False),
+            "fact lines are source-mapped; a human must verify source context and wording"
+            if not script.get("needs_research", False) else
+            "research is missing; collect sourced facts before publishing")
+        if script.get("format") == "long":
+            word_count = len(str(script.get("text", "")).split())
+            enough_depth = word_count >= 1200
+            add("narrative_longform_depth", enough_depth,
+                f"long-form narration has {word_count} words"
+                if enough_depth else
+                f"long-form narration has {word_count} words; add verified material, not filler")
+        return checks
+    if script.get("style") != "history_mystery":
         add("accuracy_applies", True,
-            "not a history_mystery script; accuracy checklist not applicable")
+            "not a history_mystery or sourced narrative script; accuracy checklist not applicable")
         return checks
     filled, sources = sources_filled(script)
     add("accuracy_sources_filled", filled,

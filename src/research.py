@@ -3,10 +3,10 @@ and real {title, url} sources that feed the KNOWN tier and the shock
 hook. No API key, no paid service, $0 by default.
 
 What this does (and does NOT do):
-- Pulls the Wikipedia summary extract and a few structured Wikidata
-  claims for a topic. Every fact carries the real page it came from as
-  its source. Nothing is invented: facts are verbatim sentences from
-  the extract or literal Wikidata values, each with a URL.
+- Pulls the Wikipedia summary plus a bounded full-article extract and
+  structured Wikidata claims for a topic. Every fact carries the real
+  page it came from as its source. Nothing is invented: article sentences
+  are kept verbatim; Wikidata facts are rendered from literal values.
 - Resolves COMPOSITE topics to the page they are actually about. A live
   trend candidate's topic is often a whole post title ("AI tech mystery
   when cuneiform met modern slang"); no article matches that
@@ -26,10 +26,11 @@ What this does (and does NOT do):
   network call. The `api` tier (OpenAI-compatible) is opt-in via an env
   key and NEVER bypasses drop_unverified / the QA gate.
 
-Network failures are non-fatal: research_topic returns an empty result
-(provider="none") and the pipeline falls back to its template scripts.
-Research is opt-in (config research_enabled, default false) so the
-$0/offline default behaviour is unchanged.
+Network failures are non-fatal: failed full-article lookups fall back
+to the summary and Wikidata; if all research fails, research_topic
+returns provider="none" and the script is marked as needing research.
+Research is controlled by config `research_enabled` (enabled in the
+shipped config); it makes no paid calls.
 """
 
 from __future__ import annotations
@@ -52,6 +53,20 @@ WD_PROPS = [
     ("instance of", "P31"),
     ("discoverer", "P61"),
     ("date of discovery", "P575"),
+    ("date of birth", "P569"),
+    ("date of death", "P570"),
+    ("publication date", "P577"),
+    ("point in time", "P585"),
+    ("official language", "P37"),
+    ("creator", "P170"),
+    ("named after", "P138"),
+    ("part of", "P361"),
+    ("preceded by", "P155"),
+    ("followed by", "P156"),
+    ("significant event", "P793"),
+    ("manufacturer", "P176"),
+    ("capital", "P36"),
+    ("heritage designation", "P1435"),
 ]
 
 SUPERLATIVES = re.compile(
@@ -346,6 +361,65 @@ def parse_summary(summary):
             "facts": facts, "shock_candidate": shock}
 
 
+def fetch_article_extract(title, lang="en"):
+    """Fetch a plaintext article extract for deeper research (best-effort).
+
+    The API response is capped by the parser, not by a brittle fixed
+    character parameter. Network/API failures return an empty extract so
+    the summary and Wikidata fallback still work.
+    """
+    url = (f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
+           f"&explaintext=1&exsectionformat=wiki&titles={urllib.parse.quote(title)}"
+           "&format=json")
+    try:
+        data = _get_json(url)
+        pages = data.get("query", {}).get("pages", {})
+        if isinstance(pages, list):
+            return str(pages[0].get("extract", "") or "") if pages else ""
+        if isinstance(pages, dict):
+            return str(next(iter(pages.values()), {}).get("extract", "") or "")
+    except Exception as exc:
+        print(f"WARNING: Wikipedia full-article extract failed for '{title}' ({exc}).",
+              file=sys.stderr)
+    return ""
+
+
+def parse_article_extract(extract, title, url="", max_facts=80, max_chars=50000):
+    """Extract a bounded ordered set of article sentences as sourced facts.
+
+    Reference/notes sections are not facts about the topic and are cut
+    off. Citation marker numbers are removed, while claim text is left
+    verbatim. The same source URL accompanies each sentence so a reviewer
+    can check its context on the article page.
+    """
+    text = str(extract or "")[:max_chars]
+    terminal = re.search(
+        r"(?im)^={2,}\s*(?:references|notes|footnotes|further reading|"
+        r"external links|bibliography|sources)\s*={2,}\s*$", text)
+    if terminal:
+        text = text[:terminal.start()]
+    text = re.sub(r"(?m)^={1,6}\s*.*?\s*={1,6}\s*$", " ", text)
+    text = re.sub(r"\[(?:\d+|citation needed|clarification needed)\]", "", text,
+                  flags=re.IGNORECASE)
+    text = re.sub(r"\s+", " ", text).strip()
+    page_url = url or f"https://en.wikipedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}"
+    source = {"title": f"Wikipedia: {title}", "url": page_url,
+              "no_public_url": False}
+    facts, seen = [], set()
+    for sentence in _sentences(text):
+        sentence = sentence.strip()
+        words = sentence.split()
+        key = sentence.casefold()
+        if (len(words) < 5 or len(words) > 90 or len(sentence) > 800
+                or key in seen):
+            continue
+        seen.add(key)
+        facts.append({"text": sentence, "source": dict(source), "tier": "KNOWN"})
+        if len(facts) >= max_facts:
+            break
+    return facts
+
+
 def search_wikidata(topic, lang="en"):
     url = (f"https://www.wikidata.org/w/api.php?action=wbsearchentities"
            f"&search={urllib.parse.quote(topic)}&language={lang}&limit=1&format=json")
@@ -471,24 +545,34 @@ def research_topic(topic, config=None, lang="en"):
         if not title or (index and not page_matches_query(title, query)):
             continue  # no hit, or a page that is not about this query
         summary = parse_summary(fetch_summary(title, lang))
-        if not summary["facts"]:
+        resolved_title = summary["title"] or title
+        page_url = (summary["url"] or
+                    f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(resolved_title.replace(' ', '_'))}")
+        article_facts = parse_article_extract(
+            fetch_article_extract(resolved_title, lang), resolved_title, page_url)
+        summary_facts = list(summary["facts"])
+        known_text = {f["text"].casefold() for f in summary_facts}
+        facts = summary_facts + [f for f in article_facts
+                                 if f["text"].casefold() not in known_text]
+        if not facts:
             continue  # disambiguation page / empty extract: next query
-        found = {"query": query, "title": summary["title"] or title,
-                 "summary": summary}
-        if summary["shock_candidate"]:
+        shock = summary["shock_candidate"] or _shock_from_facts(article_facts)
+        found = {"query": query, "title": resolved_title, "facts": facts,
+                 "summary": summary, "shock": shock, "url": page_url}
+        if shock:
             best = found
             break
         best = best or found
     facts, sources, shock, page_title = [], [], None, ""
+    article_fact_count = 0
     if best:
-        summary = best["summary"]
         page_title = best["title"]
-        facts = list(summary["facts"])
-        shock = summary["shock_candidate"]
-        if summary["url"]:
-            sources.append({"title": summary["facts"][0]["source"]["title"]
-                            if summary["facts"] else f"Wikipedia: {summary['title']}",
-                            "url": summary["url"], "no_public_url": False})
+        facts = list(best["facts"])
+        shock = best["shock"]
+        article_fact_count = max(0, len(facts) - len(best["summary"].get("facts", [])))
+        if best["url"]:
+            sources.append({"title": f"Wikipedia: {page_title}",
+                            "url": best["url"], "no_public_url": False})
     # Wikidata is looked up by the RESOLVED page, not by the raw composite
     # topic (which no entity label matches), and an entity whose label
     # shares nothing with the query is not a source for this topic.
@@ -509,7 +593,8 @@ def research_topic(topic, config=None, lang="en"):
         result.update(provider="wikipedia+wikidata", facts=facts,
                       sources=sources, shock_candidate=shock,
                       query=best["query"] if best else wd_query,
-                      page_title=page_title)
+                      page_title=page_title,
+                      article_fact_count=article_fact_count)
     return result
 
 

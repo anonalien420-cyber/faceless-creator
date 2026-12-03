@@ -21,6 +21,11 @@ unless --hook-style is passed explicitly):
 - shock:     "Most people get X completely backwards."
 - story:     "I used to get X wrong every single week."
 
+Narrative style (--style narrative): uses sourced research facts as the
+actual story beats, with a curiosity-led opening, paced evidence reveals,
+and an open question. Transitions may create suspense, but do not add
+claims; thin research is surfaced instead of padded with filler.
+
 History-mystery style (--style history_mystery, auto-detected when the
 locked/first niche in config.yaml mentions history + mystery):
 every script presents EVIDENCE first, then COMPETING THEORIES (each
@@ -810,6 +815,146 @@ def build_long_script(topic, hook_style="statement", target_words=1500):
     }
 
 
+
+def _narrative_facts(research_result=None, candidate_facts=None):
+    """Keep only concrete fact lines that arrive with an identifiable source.
+
+    The narrative layer may rearrange verified evidence for pacing, but it
+    never invents a date, name, number, or finding to fill a word target.
+    """
+    raw = list(candidate_facts or [])
+    if research_result:
+        raw.extend(research_result.get("facts") or [])
+    facts, seen = [], set()
+    for item in raw:
+        if isinstance(item, str):
+            continue  # un-attributed prose is not research evidence
+        text = str(item.get("text") or "").strip()
+        source = item.get("source")
+        if isinstance(source, str):
+            source = {"title": source, "url": None, "no_public_url": True}
+        if not text or not isinstance(source, dict) or not source.get("title"):
+            continue
+        key = text.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        facts.append({"text": text, "source": source})
+    return facts
+
+
+def build_narrative_script(topic, research_result=None, candidate_facts=None,
+                           target_words=150, fmt="short"):
+    """Build a paced, curiosity-led script from sourced facts only.
+
+    The script uses an opening detail, escalating evidence beats, short
+    curiosity bridges, and a closing question. Bridges are framing, not
+    factual claims. If research is sparse, it says so instead of padding
+    the narration with generic or invented material.
+    """
+    research_result = research_result or {}
+    facts = _narrative_facts(research_result, candidate_facts)
+    if not facts:
+        message = (
+            f"There is not enough sourced information here to tell a reliable "
+            f"story about {topic}. Add verified facts with their sources, or "
+            "enable research and try again."
+        )
+        return {
+            "hook": message, "beats": [], "sections": [], "cta": "",
+            "text": message, "word_count": len(message.split()),
+            "format": fmt, "style": "narrative", "sources": [],
+            "facts_used": [], "needs_research": True,
+            "needs_more_research": True,
+            "notes": "No sourced facts were available; this is a research notice, not publishable narration.",
+        }
+
+    shock = research_result.get("shock_candidate") or {}
+    shock_text = (shock.get("text") or "").strip()
+    opening_index = next((i for i, f in enumerate(facts)
+                          if shock_text and f["text"] == shock_text), 0)
+    opening = facts[opening_index]
+    ordered = [opening] + [f for i, f in enumerate(facts) if i != opening_index]
+    # Shorts move quickly. For long-form, choose enough sourced sentences
+    # to approach the requested run time; if the source cannot support it,
+    # preserve the shortfall rather than fabricate padding.
+    if fmt == "short":
+        ordered = ordered[:4]
+    else:
+        selected = []
+        estimated_words = 40  # hook + payoff + closing bridge
+        for fact in ordered[:60]:
+            selected.append(fact)
+            estimated_words += len(fact["text"].split()) + 15
+            if estimated_words >= max(1200, target_words):
+                break
+        ordered = selected
+    bridges = [
+        "Now set that beside the next sourced detail.",
+        "Hold that thought; here is another fact from the record.",
+        "The next line gives us a different detail to weigh.",
+        "Before drawing a conclusion, look at what follows.",
+        "Keep that question in mind as we add the next piece.",
+        "Now move to the next part of the source.",
+        "Here is one more detail to compare with the first.",
+        "And the record gives us another point to consider.",
+    ]
+    curiosity_loops = [
+        "What does the next source add?",
+        "How does the next detail fit?",
+        "What should we compare it with?",
+        "Does the record give us another angle?",
+        "What can the next fact help us test?",
+        "Which part of the story is still missing?",
+    ]
+    sections, beats = [], []
+    for i, fact in enumerate(ordered):
+        lead = ("Start with this sourced detail: " if i == 0
+                else bridges[(i - 1) % len(bridges)] + " ")
+        line = lead + fact["text"]
+        # Varied short questions create forward motion without adding claims.
+        if i < len(ordered) - 1:
+            line += " " + curiosity_loops[i % len(curiosity_loops)]
+        beats.append(line)
+        title = "The opening detail" if i == 0 else f"Evidence detail {i + 1}"
+        sections.append({"title": title,
+                         "text": line, "tier": "KNOWN",
+                         "facts": [fact["text"]], "sources": [fact["source"]]})
+    payoff = ("Here is the clearest supported takeaway: "
+              f"{ordered[-1]['text']}")
+    sections.append({"title": "The evidence-backed payoff", "text": payoff,
+                     "tier": "KNOWN", "facts": [ordered[-1]["text"]],
+                     "sources": [ordered[-1]["source"]]})
+    next_episode_tease = (
+        f"Next, let us ask what another reliable source could add about {topic}."
+    )
+    cta = (f"That is what the available evidence supports about {topic}; "
+           "the gaps are worth keeping visible, not filling with guesses. "
+           f"Which detail would you investigate next? {next_episode_tease}")
+    hook = (f"{opening['text']} But what does that detail actually tell us? "
+            "Let us follow the evidence, one piece at a time." if len(ordered) > 1 else
+            f"{opening['text']} What can we responsibly conclude from that?")
+    # The opening fact is sourced; the question creates a curiosity gap
+    # without promising a twist the evidence may not support.
+    beats[0] = hook
+    sections[0]["text"] = hook
+    text = " ".join([hook] + beats[1:] + [payoff, cta])
+    sources = normalize_sources([f["source"] for f in ordered])
+    source_map = [{"fact": f["text"], "source": f["source"]} for f in ordered]
+    minimum = 120 if fmt == "short" else 1200
+    return {
+        "hook": hook, "beats": beats, "sections": sections,
+        "payoff": payoff, "next_episode_tease": next_episode_tease,
+        "chapters": [s["title"] for s in sections] if fmt == "long" else [],
+        "cta": cta, "text": text, "word_count": len(text.split()),
+        "format": fmt, "style": "narrative", "sources": sources,
+        "facts_used": source_map, "needs_research": False,
+        "needs_more_research": len(text.split()) < minimum,
+        "notes": ("Narrative framing may build suspense, but concrete claims are limited to the sourced fact lines. "
+                  "Verify each source and collect more evidence before expanding a long-form script."),
+    }
+
+
 def load_candidates(path):
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
@@ -980,9 +1125,8 @@ def main(argv=None):
     parser.add_argument("--hook-style", default="")
     parser.add_argument("--target-words", type=int, default=0)
     parser.add_argument("--style", default="",
-                        help="Script style: general (default) or history_mystery. "
-                             "Empty = auto-detect from config's first niche "
-                             "(history + mystery -> history_mystery).")
+                        help="Script style: general, narrative (sourced, suspense-led), or history_mystery. "
+                             "Empty = configured style or auto-detect from niche.")
     parser.add_argument("--config", default="config.yaml")
     args = parser.parse_args(argv)
 
@@ -994,12 +1138,14 @@ def main(argv=None):
     hook_style = args.hook_style or config.get("review_preferred_hook_style", "") or "statement"
     # Style: explicit --style wins; otherwise auto-detect from the locked
     # / first niche (history + mystery in its name -> history_mystery).
-    style = args.style
+    style = args.style or config.get("script_style", "")
     if not style:
         first_niche = ((config.get("niches") or [config.get("niche", "")])[0]
                        if (config.get("niches") or config.get("niche")) else "")
         lowered = (first_niche or "").lower()
         style = "history_mystery" if ("history" in lowered and "myster" in lowered) else "general"
+    if style not in {"general", "narrative", "history_mystery"}:
+        raise SystemExit(f"Unsupported script style: {style}")
     if style == "history_mystery":
         hook_style = args.hook_style or "question"
     if args.format == "long":
@@ -1066,19 +1212,31 @@ def main(argv=None):
                      "shock_source": cand.get("shock_source"),
                      "next_topic": cand.get("next_topic"),
                      "sources": cand.get("sources")}
-        script = builder(topic, hook_style=hook_style, target_words=target, **extra)
+        if style == "narrative":
+            script = build_narrative_script(
+                topic, target_words=target, fmt=args.format,
+                candidate_facts=cand.get("facts"))
+        else:
+            script = builder(topic, hook_style=hook_style, target_words=target, **extra)
         # Free Wikipedia/Wikidata research fills real sources + a sourced
         # shock hook when the candidate did not supply them. Enabled by
         # default (config research_enabled): without it the daily run
         # ships the placeholder and QA blocks. Network failure is
         # non-fatal — research_topic returns empty and the placeholder
         # (and the QA block) remain.
-        if research_enabled and style == "history_mystery":
+        if research_enabled and style in {"history_mystery", "narrative"}:
             try:
                 from src.research import research_topic
             except ImportError:
                 from research import research_topic
-            apply_research(script, research_topic(topic, config))
+            research_result = research_topic(topic, config)
+            if style == "history_mystery":
+                apply_research(script, research_result)
+            else:
+                script = build_narrative_script(
+                    topic, research_result=research_result,
+                    candidate_facts=cand.get("facts"), target_words=target,
+                    fmt=args.format)
         script.setdefault("dropped_unverified", [])
         # Hook A/B variants: the review-preferred style is the hook; the
         # other phrasings are kept so the creator can swap them.

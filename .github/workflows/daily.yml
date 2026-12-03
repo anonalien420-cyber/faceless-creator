@@ -1,34 +1,29 @@
-name: Daily faceless videos (1 long + 2 Shorts)
+name: Daily faceless script drafts (review required)
 
-# Daily cadence (see README.md "Daily cadence" and "Peak-time publishing"):
-# - This workflow runs at 12:00 UTC daily = 06:00 CST / 07:00 CDT Chicago,
-#   so rendering finishes in the MORNING, well before the peak windows.
-# - One run produces BOTH formats for one niche: 1 long-form video
-#   (16:9, 1920x1080, 8-12 min, from the #1 topic) + 2 Shorts
-#   (1080x1920, 30-60s, from topics #2 and #3). Defaults are capped at 1 + 2.
-# - Every output passes the QA gate (src/qa.py) before upload; a QA
-#   failure fails the run and uploads NOTHING.
-# - Upload (opt-in only, UPLOAD_ENABLED secret) publishes at the next peak
-#   window by default (Shorts midday + evening, long-form evening peak).
-#   OAuth credentials are materialized from the YT_CLIENT_SECRETS / YT_TOKEN
-#   secrets; without them an enabled upload fails loudly (no headless consent).
-# - Every run uploads data/review_queue.md + QA reports + renders as a build
-#   artifact so a human can review BEFORE the peak window. --auto-public
-#   stays OFF unless explicitly enabled.
+# Daily cadence (see README.md "Sourced narrative scripts"):
+# - This workflow runs at 12:00 UTC daily = 06:00 CST / 07:00 CDT Chicago.
+# - The shipped config requires human script review, so the run stops after
+#   generating the long + Shorts drafts; no narration, render, or upload occurs.
+#   Download the review checkpoint artifact, edit the scripts, then resume with
+#   `python -m src.run --resume-reviewed` in the repository workspace.
+# - One scheduled run generates BOTH formats for one niche: 1 long-form
+#   script (from the #1 topic) + 2 Shorts scripts (from #2 and #3). The
+#   review checkpoint must pass before narration/rendering. Counts are capped at 1 + 2.
+# - The resumed local pipeline runs narration/render/QA only after approval.
+#   Upload still requires explicit local flags and UPLOAD_ENABLED=true.
+# - The script-review artifact contains data/scripts_long.json,
+#   data/scripts_shorts.json, and data/script_review_pending.json. Resuming
+#   locally continues narration/render/QA; upload remains opt-in.
 # - Peak times are general audience windows, NOT a guarantee of popularity.
 on:
   schedule:
-    - cron: "0 12 * * *"  # 12:00 UTC daily — morning render, before peak
+    - cron: "0 12 * * *"  # 12:00 UTC daily — generate reviewable scripts
   workflow_dispatch:
     inputs:
       niche:
         description: "Niche to create videos for (empty = top-ranked niche with data)"
         required: false
         default: ""
-      publish_at_peak:
-        description: "Publish at the next peak window instead of staying unlisted"
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -42,108 +37,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install Python deps
         run: pip install -r requirements.txt
-      - name: Cache Kokoro-82M model (Hugging Face)
-        uses: actions/cache@v4
-        with:
-          # First narration downloads hexgrad/Kokoro-82M (~330 MB:
-          # kokoro-v1_0.pth + config.json + voices/bm_george.pt) into the
-          # HF hub cache; caching it keeps later runs from re-downloading.
-          # Shared with tests.yml (same key). Bump -v1 only if the pinned
-          # kokoro version or model repo changes.
-          path: ~/.cache/huggingface
-          key: kokoro-82m-v1-${{ runner.os }}
-      - name: Install Kokoro TTS (locked narrator, open-weight, $0)
-        run: |
-          set -euo pipefail
-          # CPU-only torch first: kokoro needs torch>=2.0, and the default
-          # PyPI wheel drags in multi-GB CUDA packages these runners never
-          # use — the CPU index keeps the install fast (~200 MB).
-          pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
-          # kokoro = open-weight TTS engine (channel lock: bm_george);
-          # soundfile = writes its 24 kHz audio to the pipeline's .mp3s.
-          pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
-          # misaki's English G2P auto-downloads this small spacy model on
-          # first use; installing it here keeps narration time predictable.
-          python -m spacy download en_core_web_sm
-      - name: Pre-download Kokoro-82M + smoke-test locked narrator (bm_george)
-        run: |
-          set -euo pipefail
-          # Warms the cached HF model AND proves the pipeline's narration
-          # step works before the run spends time on trends/scripts/renders:
-          # this invokes the exact narration entry point run.py uses
-          # (python -m src.narrate) with the shipped config.yaml
-          # (narrator_tier local, narrator_voice bm_george, speed 0.9) and
-          # asserts the engine that really synthesized is Kokoro bm_george.
-          # If Kokoro cannot load, this fails HERE — loudly; narration
-          # never falls back to Edge TTS or ships another voice silently.
-          mkdir -p data
-          printf '%s' '[{"rank": 1, "topic": "Kokoro smoke test", "text": "The locked narrator of The Deep Scan is online."}]' > data/kokoro_smoke.json
-          python -m src.narrate --input data/kokoro_smoke.json --outdir data/audio_smoke
-          python - <<'PY'
-          import json, subprocess
-          with open("data/run_log.json", encoding="utf-8") as fh:
-              steps = json.load(fh).get("steps", [])
-          details = [s["detail"] for s in steps
-                     if str(s.get("step", "")).startswith("narrate:")
-                     and isinstance(s.get("detail"), dict)]
-          used = [d["used"] for d in details]
-          assert used and all(u == "kokoro (bm_george)" for u in used), \
-              f"locked-narrator smoke test failed: expected ['kokoro (bm_george)'], got {used}"
-          d = details[0]
-          audio = "data/audio_smoke/01-kokoro-smoke-test.mp3"
-          dur = subprocess.run(
-              ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-               "-of", "default=noprint_wrappers=1:nokey=1", audio],
-              capture_output=True, text=True).stdout.strip()
-          proof = f"engine={d['used']} voice={d['voice']} tier={d['tier']} speed={d['speed']} audio={audio} duration={dur}s"
-          print("Locked narrator OK:", proof)
-          print(f"::notice title=Locked narrator proof (Kokoro bm_george)::smoke render via python -m src.narrate with shipped config.yaml: {proof}")
-          PY
-          rm -rf data/audio_smoke data/kokoro_smoke.json data/run_log.json data/cache.json
-      - name: Run pipeline (dry-run upload unless UPLOAD_ENABLED)
+      - name: Generate scripts and pause for review
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
-          UPLOAD_ENABLED: ${{ secrets.UPLOAD_ENABLED }}
-          # Inputs are passed via env (never interpolated into the shell) to
-          # avoid script injection, and quoted so multi-word niches work.
+          # Pass the niche through an environment variable to avoid shell injection.
           NICHE_INPUT: ${{ inputs.niche }}
-          PEAK_INPUT: ${{ inputs.publish_at_peak }}
-          YT_CLIENT_SECRETS: ${{ secrets.YT_CLIENT_SECRETS }}
-          YT_TOKEN: ${{ secrets.YT_TOKEN }}
         run: |
           set -euo pipefail
-          # Materialize OAuth credentials from secrets (these files are
-          # gitignored and never committed).
-          if [ -n "${YT_CLIENT_SECRETS:-}" ]; then printf '%s' "$YT_CLIENT_SECRETS" > client_secrets.json; fi
-          if [ -n "${YT_TOKEN:-}" ]; then printf '%s' "$YT_TOKEN" > token.json; fi
           ARGS=()
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
-          if [ "${UPLOAD_ENABLED:-}" = "true" ]; then
-            ARGS+=(--upload)
-            # Scheduled runs have no input; default to peak publishing unless
-            # the dispatch input explicitly disables it.
-            if [ "${PEAK_INPUT:-true}" != "false" ]; then ARGS+=(--publish-at-peak); fi
-          fi
           python -m src.run "${ARGS[@]}"
-      - name: Upload review queue + reports + renders
+      - name: Upload script review checkpoint
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: faceless-run-outputs
+          name: faceless-script-review
           retention-days: 7
           if-no-files-found: warn
           path: |
-            data/review_queue.md
+            data/scripts_long.json
+            data/scripts_shorts.json
+            data/script_review_pending.json
             data/run_log.json
-            data/qa_report*.json
-            data/seo.json
+            data/top5_long.json
+            data/top5_shorts.json
             data/compare.md
-            data/niche_ranking.json
-            data/niche_ranking.md
-            data/thumbnails/
-            data/videos_long/
-            data/videos_short/
