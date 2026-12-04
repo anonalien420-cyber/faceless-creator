@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — research relevance and Shorts sourcing
+
+- Check whole-topic and redirected search hits for entity relevance; rank relevant pages by usable shock hook, relevance, and facts.
+- Scan fuller article sections and literal Wikidata dates/quantities instead of relying on definitional leads.
+- Reject unrelated/entityless matches, try remaining script candidates, and preserve QA-blocked drafts if none verify. Retain research metadata for narrative review.
+- Regress daily run #35’s sword/Technology mismatch, candidate selection, and a real 1080×1920 Short render with accuracy QA.
+- Fix existing script-review exception chaining lint failure; workflows unchanged.
+
 All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/), and the project
 adheres to semantic versioning.

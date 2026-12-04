@@ -15,7 +15,7 @@ The fix is upstream of the script builders, in `research.py`: resolve a
 composite topic to the page it is actually about (core entity), reject a
 hit from a derived query that shares nothing with it, and fall back to a
 sourced Wikidata fact when the page extract carries no shock sentence.
-The plain all-words topic search (the long-form path) is unchanged. The
+Whole-topic hits must pass the same relevance guard as derived hits. The
 placeholder + QA block stay as the fail-safe when nothing verifiable
 exists.
 
@@ -161,7 +161,7 @@ def _build_shorts(candidate, network, workdir, count=1):
     out = os.path.join(workdir, "scripts_shorts.json")
     cfg = os.path.join(workdir, "config.yaml")
     with open(top5, "w", encoding="utf-8") as fh:
-        json.dump([candidate], fh)
+        json.dump(candidate if isinstance(candidate, list) else [candidate], fh)
     with open(cfg, "w", encoding="utf-8") as fh:
         fh.write("niche: history mysteries investigated with modern tech\n"
                  "research_enabled: true\n"
@@ -263,26 +263,20 @@ class CompositeTopicResearchTests(unittest.TestCase):
         self.assertEqual(result["shock_candidate"]["text"], CUNEIFORM_SHOCK)
         self.assertTrue(all("Simpsons" not in src["title"] for src in result["sources"]))
 
-    def test_plain_topic_search_is_unchanged(self):
-        # Regression guard for the long-form path: a topic that already
-        # resolved through the plain all-words search keeps that hit (the
-        # relevance guard applies to DERIVED queries only).
-        network = fake_network(
-            search_hits={"ai reconstruction": ["Artificial intelligence"]},
-            summaries={"Artificial intelligence": {
-                "title": "Artificial intelligence",
-                "extract": "Artificial intelligence was founded as a field in 1956.",
-                "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/AI"}},
-            }},
-            wd_search={"artificial intelligence": "Q11660"},
-            wd_entities={"Q11660": {"labels": {"en": {"value": "Artificial intelligence"}},
-                                   "claims": {}}},
-        )
-        with mock.patch.object(research, "_get_json", network):
+    def test_relevant_plain_topic_is_preserved(self):
+        with mock.patch.object(research, "_get_json", fake_network(
+                search_hits={"cuneiform": ["Cuneiform"]},
+                summaries={"Cuneiform": CUNEIFORM_SUMMARY})):
+            result = research.research_topic("Cuneiform")
+        self.assertEqual(result["page_title"], "Cuneiform")
+        self.assertEqual(result["query"], "Cuneiform")
+
+    def test_entityless_topic_rejects_whole_topic_best_match(self):
+        with mock.patch.object(research, "_get_json", fake_network(
+                search_hits={"ai reconstruction": ["Artificial intelligence"]})):
             result = research.research_topic("AI reconstruction")
-        self.assertEqual(result["page_title"], "Artificial intelligence")
-        self.assertEqual(result["query"], "AI reconstruction")
-        self.assertIsNotNone(result["shock_candidate"])
+        self.assertEqual(result["provider"], "none")
+        self.assertEqual(result["sources"], [])
 
     def test_sourced_wikidata_fact_fills_shock_when_extract_has_none(self):
         network = fake_network(
@@ -319,6 +313,102 @@ class CompositeTopicResearchTests(unittest.TestCase):
             result = research.research_topic(COMPOSITE_TOPIC)
         self.assertEqual(result["provider"], "none")
         self.assertEqual(result["facts"], [])
+
+
+SWORD_TOPIC = "They Scanned an Ancient Sword and Found Modern Tech"
+SWORD_SHOCK = "The earliest bronze swords date to c. 1600 BC."
+SWORD_SUMMARY = {
+    "title": "Sword",
+    "extract": "A sword is an edged bladed weapon intended for manual cutting or thrusting.",
+    "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Sword"}},
+}
+
+
+def sword_network(shock=True):
+    return fake_network(
+        search_hits={SWORD_TOPIC.lower(): ["Technology"], "ancient sword": ["Sword"],
+                     "sword": ["Sword"]},
+        summaries={"Sword": SWORD_SUMMARY, "Technology": {
+            "title": "Technology", "extract": "Technology has existed for thousands of years."}},
+        article_extracts={"Sword": (SWORD_SUMMARY["extract"] + "\n== History ==\n" +
+                                    SWORD_SHOCK) if shock else ""})
+
+
+class Run35ResearchTests(unittest.TestCase):
+    def test_sword_not_technology_and_full_article_hook(self):
+        for topic in (SWORD_TOPIC, SWORD_TOPIC.lower()):
+            with self.subTest(topic=topic), mock.patch.object(
+                    research, "_get_json", sword_network()):
+                result = research.research_topic(topic)
+            self.assertEqual(result["page_title"], "Sword")
+            self.assertEqual(result["shock_candidate"]["text"], SWORD_SHOCK)
+            self.assertTrue(all("Technology" not in src["title"] for src in result["sources"]))
+
+    def test_sword_without_shock_is_blocked(self):
+        with tempfile.TemporaryDirectory() as d:
+            built = _build_shorts({**_reddit_candidate(), "topic": SWORD_TOPIC}, sword_network(False), d)[0]
+        self.assertEqual(built["research_page_title"], "Sword")
+        self.assertEqual(_status(qa.check_accuracy(built), "accuracy_shock_hook_sourced"), "fail")
+
+    def test_rank_candidates_not_first_facts_page(self):
+        topic = "Sword and Cuneiform"
+        network = fake_network(search_hits={topic.lower(): ["Sword", "Cuneiform"]},
+                               summaries={"Sword": SWORD_SUMMARY,
+                                          "Cuneiform": CUNEIFORM_SUMMARY})
+        with mock.patch.object(research, "_get_json", network):
+            result = research.research_topic(topic)
+        self.assertEqual(result["page_title"], "Cuneiform")
+        self.assertIsNotNone(result["shock_candidate"])
+
+    def test_article_scans_past_fact_budget_and_ignores_references(self):
+        article = ("A sword is a weapon for cutting. "
+                   "The blade is held using a handle. " + SWORD_SHOCK +
+                   "\n== References ==\nThere were 999 invented references here.")
+        facts = research.parse_article_extract(article, "Sword", max_facts=1)
+        self.assertIn(SWORD_SHOCK, [f["text"] for f in facts])
+        self.assertFalse(any("999" in f["text"] for f in facts))
+
+    def test_generic_single_word_hit_is_not_a_resolved_entity(self):
+        for topic, title in (("They found a mysterious lost city", "City"),
+                             ("Experts scanned an ancient tomb", "Tomb")):
+            with self.subTest(topic=topic), mock.patch.object(research, "_get_json", fake_network(
+                    search_hits={topic.lower(): [title]},
+                    summaries={title: {"title": title,
+                                       "extract": "There are 500 examples of this subject."}})):
+                result = research.research_topic(topic)
+            self.assertEqual(result["provider"], "none")
+
+    def test_relevance_breaks_tie_between_sourced_candidates(self):
+        network = fake_network(search_hits={"sword": ["Japanese sword", "Sword"]},
+                               summaries={"Japanese sword": {
+                                   "title": "Japanese sword",
+                                   "extract": "Japanese swords have existed for over 1000 years."},
+                                   "Sword": {**SWORD_SUMMARY,
+                                             "extract": SWORD_SHOCK}})
+        with mock.patch.object(research, "_get_json", network):
+            result = research.research_topic("Sword")
+        self.assertEqual(result["page_title"], "Sword")
+
+    def test_wikidata_numeric_date_from_linked_entity(self):
+        summary = {**SWORD_SUMMARY, "wikibase_item": "Q12791"}
+        entity = {"labels": {"en": {"value": "Sword"}}, "claims": {
+            "P580": [{"mainsnak": {"datavalue": {"type": "time", "value": {
+                "time": "-1600-00-00T00:00:00Z"}}}}]}}
+        network = fake_network(search_hits={"sword": ["Sword"]},
+                               summaries={"Sword": summary}, wd_entities={"Q12791": entity})
+        with mock.patch.object(research, "_get_json", network):
+            result = research.research_topic("Sword")
+        self.assertIn("1600 BCE", result["shock_candidate"]["text"])
+        self.assertIn("Q12791", result["shock_candidate"]["source"]["url"])
+
+    def test_pipeline_skips_failed_candidate_for_verified_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            built = _build_shorts([{**_reddit_candidate(), "topic": "They found something mysterious"},
+                                   {**_reddit_candidate(), "topic": SWORD_TOPIC}], sword_network(), d)
+        self.assertEqual(len(built), 1)
+        self.assertEqual(built[0]["topic"], SWORD_TOPIC)
+        self.assertEqual(built[0]["rank"], 1)
+        self.assertEqual(_status(qa.check_accuracy(built[0]), "accuracy_shock_hook_sourced"), "pass")
 
 
 # ----------------------------------------- Shorts built from trends candidates
@@ -428,7 +518,7 @@ def _narration(path, seconds):
 class ShortRenderQATests(unittest.TestCase):
     def test_rendered_short_passes_qa_and_unsourced_one_is_blocked(self):
         with tempfile.TemporaryDirectory() as d:
-            sourced = _build_shorts(_reddit_candidate(), cuneiform_network(), d)[0]
+            sourced = _build_shorts({**_reddit_candidate(), "topic": SWORD_TOPIC}, sword_network(), d)[0]
             blocked = _build_shorts(_reddit_candidate(), fake_network(), d)[0]
             audio = os.path.join(d, "narration.m4a")
             _narration(audio, 55)

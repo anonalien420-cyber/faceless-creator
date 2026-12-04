@@ -52,7 +52,7 @@ def load_script_review_state(path=SCRIPT_REVIEW_STATE):
         with open(path, encoding="utf-8") as fh:
             state = json.load(fh)
     except (OSError, ValueError) as exc:
-        raise SystemExit(f"Could not read script-review state {path}: {exc}")
+        raise SystemExit(f"Could not read script-review state {path}: {exc}") from exc
     if state.get("status") != "pending" or not state.get("niche"):
         raise SystemExit(f"{path} does not contain a pending review.")
     for fmt, expected in SCRIPT_REVIEW_FILES.items():
@@ -578,10 +578,10 @@ def main(argv=None):
                      args, module="src.trends", argv=trends_argv)
             with open("data/top5.json", encoding="utf-8") as fh:
                 top5 = json.load(fh)["candidates"]
-            # Long-form uses #1 in depth; Shorts use #2 and #3 (or fewer if
-            # the top 5 is short). One trends run feeds both formats.
+            # Long-form uses #1 in depth; Shorts can try the remaining
+            # candidates if a higher-ranked topic fails research.
             long_cands = top5[:long_count]
-            short_cands = top5[long_count:long_count + short_count]
+            short_cands = top5[long_count:]
             with open("data/top5_long.json", "w", encoding="utf-8") as fh:
                 json.dump(long_cands, fh, indent=2)
             with open("data/top5_shorts.json", "w", encoding="utf-8") as fh:

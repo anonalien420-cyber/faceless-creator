@@ -948,6 +948,9 @@ def build_narrative_script(topic, research_result=None, candidate_facts=None,
         "chapters": [s["title"] for s in sections] if fmt == "long" else [],
         "cta": cta, "text": text, "word_count": len(text.split()),
         "format": fmt, "style": "narrative", "sources": sources,
+        "research_provider": research_result.get("provider", "none"),
+        "research_query": research_result.get("query", ""),
+        "research_page_title": research_result.get("page_title", ""),
         "facts_used": source_map, "needs_research": False,
         "needs_more_research": len(text.split()) < minimum,
         "notes": ("Narrative framing may build suspense, but concrete claims are limited to the sourced fact lines. "
@@ -1199,7 +1202,9 @@ def main(argv=None):
         candidates = fresh or candidates  # never starve a run entirely
     research_enabled = bool(config.get("research_enabled", False))
     scripts = []
-    for rank, cand in enumerate(candidates[: args.count], start=1):
+    unverified_fallbacks = []
+    for cand in candidates:
+        rank = len(scripts) + 1
         topic = topic_from_candidate(cand)
         # History sources + shock hook + next-episode tease come from
         # the candidate (verified by a human before the run, carried
@@ -1241,7 +1246,7 @@ def main(argv=None):
         # Hook A/B variants: the review-preferred style is the hook; the
         # other phrasings are kept so the creator can swap them.
         variants = hook_variants(topic)
-        scripts.append({
+        item = {
             "rank": rank,
             "topic": topic,
             "source_url": cand.get("url", ""),
@@ -1251,7 +1256,21 @@ def main(argv=None):
             "hook_variants": variants,
             "style": script.get("style", style),
             **script,
-        })
+        }
+        if (research_enabled and style in {"history_mystery", "narrative"}
+                and (script.get("needs_research") or
+                     (style == "history_mystery" and not script.get("shock_hook")))):
+            unverified_fallbacks.append(item)
+            print(f"Skipping candidate without usable sourced facts/hook: {topic}")
+            continue
+        scripts.append(item)
+        if len(scripts) >= args.count:
+            break
+    if not scripts:
+        # Preserve a loud QA failure if no candidate could be verified.
+        scripts = unverified_fallbacks[:args.count]
+    for rank, item in enumerate(scripts, start=1):
+        item["rank"] = rank
     os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as fh:
         json.dump(scripts, fh, indent=2)

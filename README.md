@@ -548,15 +548,21 @@ exaggeration, invented numbers, or misleading framing.
   therefore tries the topic itself first, then the **core entity** it
   names (proper-noun phrases, single proper nouns, the topic minus
   stopwords and generic channel words, long distinctive words), and
-  keeps only a page whose title really is about that query — a search
-  engine's best guess for a nonsense phrase is never used as a source.
-  Facts, sources, and the shock sentence are still verbatim from the
-  page fetched; when the extract has no number, scale word, or
-  superlative, a sourced Wikidata fact is used instead. On a Short the
-  sourced fact replaces the generic opening line and the body is
-  re-fitted to the same word budget, so it stays a 30-60s Short.
-  Nothing is invented: if no query resolves to a real page, the
-  placeholder sources stay and the QA gate blocks the video.
+  applies relevance checks to **every search result, including the whole
+  topic and redirected titles**. Wikipedia search is best-match, not an
+  all-words guarantee. Relevant pages are ranked by sourced shock hook,
+  relevance, and fact count rather than keeping the first facts-yielding hit.
+  Research scans a bounded full article (including later history sections),
+  then literal Wikidata dates/quantities when leads are purely definitional.
+  Facts retain their source URL; nothing is invented. A sword title must
+  not acquire facts from “Technology” just because search returned it first.
+  Entityless or unrelated matches return `provider="none"`. The script stage
+  tries remaining candidates when a candidate lacks usable sourced facts or
+  a required history shock hook. If none verify, it preserves blocked
+  drafts for QA to fail loudly; it does not silently publish a fallback.
+  Research page/query metadata is retained for review. On a Short the
+  sourced opening is re-fitted to the same word budget. Human review is
+  still required: entity relevance does not verify a sensational title's premise.
 - **Curiosity loops:** each section ends with an open question
   that the next section answers, so viewers keep watching to
   close the loop. The loops themselves claim nothing, so they need
