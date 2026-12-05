@@ -36,10 +36,15 @@ without a source is dropped and blocks upload. `research.py` can supply a
 sourced shock candidate from Wikipedia (verbatim, with its URL); the
 creator still verifies it in the review queue before publishing. A live
 trend candidate's topic is often a composite post title, so research
-resolves the core entity it names before looking a page up, rejects a
-hit that is not actually about that query, and falls back to a sourced
-Wikidata fact when the extract carries no shock sentence. If nothing
-verifiable resolves, the placeholder stays and QA blocks the video.
+resolves the core entity it names and checks relevance on every query,
+including the whole-topic search and redirected titles. It ranks relevant
+pages rather than accepting the first page with facts. Fuller article
+sections and literal Wikidata dates/quantities can supply the hook when
+the lead is purely definitional. Unrelated/entityless topics return
+`provider="none"`; the script stage tries remaining candidates. If none
+verify, blocked drafts remain for QA to reject. Sourcing an entity does
+not establish the sensational premise of a trend title; creator review
+remains mandatory.
 
 Viewer speculation is engagement, never evidence: a commenter's theory
 must never be presented in a later video as fact.
