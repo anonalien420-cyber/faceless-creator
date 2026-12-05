@@ -1,23 +1,18 @@
-name: Daily faceless script drafts (review required)
+name: Daily faceless videos (1 long + 2 Shorts)
 
 # Daily cadence (see README.md "Sourced narrative scripts"):
 # - This workflow runs at 12:00 UTC daily = 06:00 CST / 07:00 CDT Chicago.
-# - The shipped config requires human script review, so the run stops after
-#   generating the long + Shorts drafts; no narration, render, or upload occurs.
-#   Download the review checkpoint artifact, edit the scripts, then resume with
-#   `python -m src.run --resume-reviewed` in the repository workspace.
 # - One scheduled run generates BOTH formats for one niche: 1 long-form
-#   script (from the #1 topic) + 2 Shorts scripts (from #2 and #3). The
-#   review checkpoint must pass before narration/rendering. Counts are capped at 1 + 2.
-# - The resumed local pipeline runs narration/render/QA only after approval.
-#   Upload still requires explicit local flags and UPLOAD_ENABLED=true.
-# - The script-review artifact contains data/scripts_long.json,
-#   data/scripts_shorts.json, and data/script_review_pending.json. Resuming
-#   locally continues narration/render/QA; upload remains opt-in.
+#   video (from the #1 topic) + 2 Shorts (from #2 and #3). Counts are capped at 1 + 2.
+# - The full pipeline runs end to end: scripts -> narration -> render -> QA.
+#   Upload to YouTube happens only if the UPLOAD_ENABLED repo secret is true;
+#   otherwise the run is a dry run and the videos stay in the run-outputs artifact.
+# - A human review queue (data/review_queue.md) is written with every run;
+#   videos are Unlisted + human review by default, never auto-published.
 # - Peak times are general audience windows, NOT a guarantee of popularity.
 on:
   schedule:
-    - cron: "0 12 * * *"  # 12:00 UTC daily — generate reviewable scripts
+    - cron: "0 12 * * *"  # 12:00 UTC daily — full pipeline
   workflow_dispatch:
     inputs:
       niche:
@@ -39,7 +34,7 @@ jobs:
           python-version: "3.11"
       - name: Install Python deps
         run: pip install -r requirements.txt
-      - name: Generate scripts and pause for review
+      - name: Run daily pipeline
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
           # Pass the niche through an environment variable to avoid shell injection.
@@ -49,18 +44,18 @@ jobs:
           ARGS=()
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
-      - name: Upload script review checkpoint
+      - name: Upload run outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: faceless-script-review
+          name: faceless-run-outputs
           retention-days: 7
           if-no-files-found: warn
           path: |
+            data/run_log.json
+            data/compare.md
+            data/qa_report_*.json
             data/scripts_long.json
             data/scripts_shorts.json
-            data/script_review_pending.json
-            data/run_log.json
-            data/top5_long.json
-            data/top5_shorts.json
-            data/compare.md
+            videos_long/**
+            videos_short/**
