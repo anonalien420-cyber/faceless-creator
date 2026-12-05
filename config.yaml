@@ -204,9 +204,10 @@ research_enabled: true
 # Default script style: source-led suspense, staged evidence, factual payoff,
 # and a closing tease. Switch to general or history_mystery to override.
 script_style: narrative
-# Pause full pipeline runs after script generation for human edits/approval.
-# Continue only with: python -m src.run --resume-reviewed
-script_review_required: true
+# Script review gate is OFF: the daily pipeline runs end to end
+# (scripts -> narration -> render -> QA) with no pre-narration stop.
+# Manual review is still available with: python -m src.run --review-scripts
+script_review_required: false
 research_language: "en"
 research_llm_tier: "template"
 topic_memory: true
