@@ -12,7 +12,7 @@ name: Daily faceless videos (1 long + 2 Shorts)
 # - Peak times are general audience windows, NOT a guarantee of popularity.
 on:
   schedule:
-    - cron: "0 12 * * *" # 12:00 UTC daily — full pipeline
+    - cron: "0 12 * * *"  # 12:00 UTC daily — full pipeline
   workflow_dispatch:
     inputs:
       niche:
