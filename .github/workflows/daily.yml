@@ -34,6 +34,23 @@ jobs:
           python-version: "3.11"
       - name: Install Python deps
         run: pip install -r requirements.txt
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Cache Kokoro-82M model (Hugging Face)
+        uses: actions/cache@v4
+        with:
+          # Same key as tests.yml: the narration tests exercise the real
+          # locked narrator (Kokoro bm_george), so hexgrad/Kokoro-82M
+          # (~330 MB) downloads once and is shared across both workflows.
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1-${{ runner.os }}
+      - name: Install Kokoro TTS (locked narrator, open-weight, $0)
+        run: |
+          set -euo pipefail
+          # CPU-only torch, pinned kokoro, spacy model for misaki's English G2P.
+          pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
+          python -m spacy download en_core_web_sm
       - name: Run daily pipeline
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
