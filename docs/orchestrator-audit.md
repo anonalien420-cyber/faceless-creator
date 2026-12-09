@@ -1,0 +1,78 @@
+# Deep Scan Master Orchestrator — pre-implementation audit
+
+Audit performed 2026-12-09 on `ba103d1` before any change. Purpose: identify
+what already exists, what is reusable, what is missing, and the implementation
+plan. The orchestrator is **additive**: no existing module, workflow, config
+key, ledger, or classification is removed or re-derived.
+
+## 1. What exists (verified by reading the code)
+
+| Existing capability | Module | How the orchestrator uses it |
+| --- | --- | --- |
+| Daily pipeline (trends → scripts → narrate → music → video → QA → upload) | `src/run.py` | **Left untouched** as the daily path. The orchestrator reuses the same stage modules it calls, not a fork of it. |
+| Free research (Wikipedia REST + Wikidata, entity resolution) | `src/research.py` | Research Agent calls `research_topic()`. Not edited. |
+| Sourced narrative script builder (facts verbatim, `facts_used` with sources, `needs_research`) | `src/script.py` (`build_narrative_script`, `build_history_*`, `drop_unverified`) | Scriptwriter Agent calls the builders; every `facts_used` entry becomes a ledger claim reference. |
+| KNOWN / DEBATED / UNKNOWN tiers | `src/script.py`, `src/qa.py::check_accuracy`, `docs/content-policy.md` | Preserved verbatim; the ledger stores the same three tier names and never renames them. |
+| Evidence/source model | `src/models.py::Source`, `script.normalize_sources`, `qa.sources_filled` / `_url_looks_valid` / `_normalized_description_sources` | Source normalisation and URL-shape checks are imported and reused rather than reimplemented. |
+| Kokoro `bm_george` narration (locked, fails loudly) | `src/narrate.py` | Narration Agent calls `narrate.main()` on a per-project script file, so the locked voice + timings sidecar are unchanged. |
+| Mellow history music bed + ducking + loudness | `src/music.py` | Edit/Sound Agent calls `music.main()` per clip. |
+| Render, captions (karaoke `.ass`), citations, chapter cards | `src/video.py` | Edit/Sound Agent calls `build_video()`; caption timings come from `video.load_timings()`. |
+| QA gate (ffprobe/ffmpeg checks, auto-fix, accuracy checklist, speech-rate) | `src/qa.py` | QC Agent calls `qa.run_qa()` and adds orchestrator-only checks (claim traceability, disclosure, caption sync). `qa.py` is not edited. |
+| Thumbnails (truth-checked A/B) | `src/thumbnail.py` | Packaging Agent calls `generate_variants()`. |
+| SEO/metadata | `src/seo.py` | Packaging Agent calls `build_entry()`. |
+| Peak scheduling | `src/scheduler.py` | Publish-prep records the next peak window for the human. |
+| Upload safety (`UPLOAD_ENABLED`, unlisted default, dry-run) | `src/upload.py` | Publish-prep only builds **dry-run plans**. The orchestrator never uploads. |
+| Readiness report | `src/doctor.py` | The orchestrator reuses the same introspection style for capability checks. |
+| State backup/quota | `src/ops.py` | Available to the orchestrator; not required. |
+| Typed models | `src/models.py` | `Source`, `Script`, `Scene`, `Brand` reused where shapes match. |
+| Unified CLI | `src/cli.py` | New `deepscan` subcommand registered here. |
+
+## 2. Missing functionality (what this change adds)
+
+1. **No central coordinator.** `run.py` is a linear script, not an agent
+   system: no task assignment, no per-agent status, no retries beyond a
+   single QA auto-fix, no pause/resume/cancel, no shared project context.
+2. **No claim-level evidence ledger.** Sources exist per script, but there is
+   no record per *claim* with tier, verification method, disputed state,
+   human approval, or "where is this claim used".
+3. **No human approval workflow for disputed claims.** QA blocks some accuracy
+   shapes, but nothing tracks "this DEBATED claim needs an explicit human yes".
+4. **No production status/dashboard.** `run_log.json` and
+   `run_manifest.json` are per-run logs, not a live multi-project control
+   panel, and there is no start/pause/resume/cancel control surface.
+5. **No archive/timeline agents.** No source registry with provenance and
+   access time, and no chronology/conflict detection across dated claims.
+6. **No disclosure or caption-sync gate in code.** AI-history imagery
+   disclosure and caption/narration sync are documented expectations, not
+   checked artefacts.
+7. **No pronunciation check.** Kokoro pronunciation is trusted as-is.
+
+## 3. Reuse decision (no duplication)
+
+Every stage adapter calls the existing public functions/entry points listed in
+§1. The orchestrator adds *coordination, durable state, evidence gating, and a
+control panel* — it does not re-implement research, scripting, narration,
+music, rendering, QA, thumbnails, or upload planning.
+
+## 4. Implementation plan (executed incrementally)
+
+1. `src/orchestrator/contracts.py` — structured task/result/error/handoff
+   contracts + validation (so a broken handoff fails loudly).
+2. `src/orchestrator/bus.py` — append-only JSONL message bus (project context,
+   errors, progress, approvals).
+3. `src/orchestrator/project.py` — durable project store (atomic writes,
+   status per stage, blockers, approvals, artefacts, resume-safe).
+4. `src/orchestrator/ledger.py` — claim-level evidence ledger with
+   KNOWN/DEBATED/UNKNOWN preserved, verification methods, dispute handling,
+   human decisions, Markdown render.
+5. `src/orchestrator/stages.py` — the 13-stage graph + per-stage output
+   contracts + agent mapping.
+6. `src/orchestrator/agents/*` — the 11 specialized agents.
+7. `src/orchestrator/defaults.py` — adapters binding agents to the existing
+   pipeline, plus a clearly-labelled simulation harness for tests/demos.
+8. `src/orchestrator/orchestrator.py` — master orchestrator: assignment,
+   retries, pause/resume/cancel, error reporting, no-fabrication guard.
+9. `src/orchestrator/dashboard.py` + `dashboard.html` + `server.py` — control
+   panel (stdlib HTTP server, 0.0.0.0, embeddable, no external assets).
+10. `src/orchestrator/main.py` + `src/cli.py` — `faceless deepscan`.
+11. Tests, docs, changelog.
