@@ -129,6 +129,20 @@ license_note: ""
 music_file: ""
 music_urls:
   - ""
+# Optional subtle bed when every music_library entry is an example
+# placeholder (or the library is empty). Bundled original drone, CC0.
+# Ducking under narration is unchanged. Delete the file path to skip it.
+ambient_bed:
+  file: "assets/music/deep-scan-bed.ogg"
+  title: "Deep Scan documentary bed"
+  license: "CC0-1.0"
+  source: "Original audio generated for this repository and dedicated to the public domain (CC0-1.0). See assets/music/LICENSE."
+  source_url: "assets/music/deep-scan-bed.ogg"
+  attribution: "The Deep Scan (CC0-1.0)"
+
+# Spoken forms for historical names, applied before Kokoro/Edge TTS.
+# Captions keep the written spelling. See data/pronunciations.yaml.
+pronunciation_lexicon: "data/pronunciations.yaml"
 
 # --- Visuals: HD stock video first, HD stills second ---
 # visual_source order is stock_video, then stock_image (video.py).

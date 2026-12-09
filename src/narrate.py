@@ -310,6 +310,24 @@ def append_run_log(step, detail):
         print(f"WARNING: could not append to run log ({exc})", file=sys.stderr)
 
 
+def _restore_caption_spellings(output, display_text, spoken_text, restore):
+    """Rewrite timing tokens from spoken forms back to the written script."""
+    if display_text == spoken_text:
+        return
+    path = output + ".timings.json"
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if data.get("words"):
+            data["words"] = restore(data["words"], display_text, spoken_text)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+    except (OSError, ValueError) as exc:
+        print(f"WARNING: could not restore caption spellings ({exc})", file=sys.stderr)
+
+
 def _ci_annotation(level, title, message):
     """Emit a GitHub Actions workflow-command annotation (no-op outside
     CI) so the voice ACTUALLY used is verifiable straight from the run
@@ -335,6 +353,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
+    try:
+        from src.pronounce import apply_lexicon, load_lexicon, restore_display_words
+    except ImportError:
+        from pronounce import apply_lexicon, load_lexicon, restore_display_words
+    lexicon = load_lexicon(config.get("pronunciation_lexicon") or "data/pronunciations.yaml")
     voice = args.voice or config.get("narrator_voice", "en-US-ChristopherNeural")
     # Multi-language: when the channel language is not English and no
     # explicit --voice was passed, use that language's free neural voice
@@ -362,9 +385,12 @@ def main(argv=None):
     cache_enabled = bool(config.get("cache_enabled", True))
     for script in scripts:
         output = os.path.join(args.outdir, f"{script['rank']:02d}-{slug(script['topic'])}.mp3")
+        plain = humanize_text(script["text"], pause_ms=pause_ms)
+        spoken = apply_lexicon(plain, lexicon)
         # Cache: skip re-TTS when the script text + voice settings are
         # unchanged (the timings sidecar is cached alongside the audio).
-        key = cache.make_key(script["text"], voice, tier, speed, pause_ms)
+        # The spoken form is part of the key so a lexicon edit re-narrates.
+        key = cache.make_key(script["text"], spoken, voice, tier, speed, pause_ms)
         if cache_enabled and cache.is_cached("narration", key, output):
             print(f"Narrated -> {output} (cached, unchanged script/voice)")
             append_run_log(f"narrate:{script['topic']}",
@@ -374,31 +400,30 @@ def main(argv=None):
                            f"{script['topic']} — voice={voice} tier={tier} "
                            f"speed={speed} used=cached (same voice/tier key)")
             continue
-        plain = humanize_text(script["text"], pause_ms=pause_ms)
         used = ""
         try:
             if tier == "paid":
                 # Paid tier is explicit: no silent downgrade on missing key.
-                used = narrate_elevenlabs(plain, voice, output)
+                used = narrate_elevenlabs(spoken, voice, output)
             elif tier == "local":
                 # Locked-narrator guarantee (channel lock 2026-11-03:
                 # Kokoro bm_george, speed 0.9): NO fallback. If Kokoro
                 # cannot load or synthesize, narrate_kokoro raises and
                 # this step fails loudly (exit 1) — Edge TTS or any other
                 # voice never silently ships in place of the locked one.
-                used = narrate_kokoro(plain, voice, output, speed)
+                used = narrate_kokoro(spoken, voice, output, speed)
             else:  # free (default): Edge TTS neural voice + rate/pacing
                 if shutil.which("edge-tts"):
-                    used = narrate_edge(plain, voice, output, speed)
+                    used = narrate_edge(spoken, voice, output, speed)
                 else:
                     try:
                         import edge_tts  # noqa: F401 — library path, no CLI needed
-                        used = narrate_edge(plain, voice, output, speed)
+                        used = narrate_edge(spoken, voice, output, speed)
                     except ImportError:
                         print("WARNING: edge-tts not found; trying pyttsx3 fallback.", file=sys.stderr)
                         import pyttsx3
                         engine = pyttsx3.init()
-                        engine.save_to_file(plain, output)
+                        engine.save_to_file(spoken, output)
                         engine.runAndWait()
                         used = "pyttsx3 (robotic fallback — install edge-tts for a natural voice)"
         except Exception as exc:
@@ -406,12 +431,15 @@ def main(argv=None):
             _ci_annotation("error", "narration FAILED — locked narrator not delivered",
                            f"{script['topic']} (tier={tier}, voice={voice}): {exc}")
             return 1
+        _restore_caption_spellings(output, plain, spoken, restore_display_words)
         if not _check_audio(output, script["topic"]):
             _ci_annotation("error", "narration FAILED — audio check",
                            f"{script['topic']}: {output} is empty/silent")
             return 1
         detail = {"voice": voice, "tier": tier, "used": used,
                   "speed": speed, "pause_ms": pause_ms}
+        if spoken != plain:
+            detail["pronunciation_lexicon"] = config.get("pronunciation_lexicon") or "data/pronunciations.yaml"
         append_run_log(f"narrate:{script['topic']}", detail)
         _ci_annotation("notice", "narration",
                        f"{script['topic']} — voice={voice} tier={tier} "

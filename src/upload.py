@@ -39,7 +39,7 @@ except ImportError:
 
 
 def plan(video, title, description, privacy, publish_at=None, category_id="27",
-         language="", localizations=None):
+         language="", localizations=None, contains_synthetic=False):
     # Match what upload() actually does: scheduled publishing forces private,
     # so the dry run must not advertise "unlisted + publishAt".
     if publish_at:
@@ -53,7 +53,53 @@ def plan(video, title, description, privacy, publish_at=None, category_id="27",
         out["defaultAudioLanguage"] = language
     if localizations:
         out["localizations"] = localizations
+    # YouTube Data API videos.insert status.containsSyntheticMedia.
+    # Set only when a reconstructed/AI visual is actually in the video.
+    if contains_synthetic:
+        out["containsSyntheticMedia"] = True
     return out
+
+
+def human_approval_path(episode_dir=""):
+    """approval.json next to an episode package, else data/approval.json."""
+    if episode_dir:
+        return os.path.join(episode_dir, "approval.json")
+    return os.environ.get("APPROVAL_FILE", "data/approval.json")
+
+
+def assert_upload_permitted(episode_dir=""):
+    """Refuse unless UPLOAD_ENABLED=true AND a human approval file exists.
+
+    Dry-runs do not call this. The approval file is a human's explicit
+    yes for that episode (`{"approved": true}`). Missing either gate
+    keeps the upload off.
+    """
+    if os.environ.get("UPLOAD_ENABLED", "") != "true":
+        raise SystemExit(
+            "Refusing to upload: UPLOAD_ENABLED is not 'true'. "
+            "Use --dry-run, or set UPLOAD_ENABLED=true explicitly.")
+    path = human_approval_path(episode_dir)
+    if not os.path.exists(path):
+        raise SystemExit(
+            f"Refusing to upload: human approval file {path} is missing. "
+            "Write {\"approved\": true} after a person reviews the episode. "
+            "Uploads stay off without it.")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Refusing to upload: could not read {path}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("approved") is not True:
+        raise SystemExit(f"Refusing to upload: {path} does not set approved=true.")
+    return data
+
+
+def _materialize_token_from_secret():
+    """Write YT_TOKEN (the channel owner's OAuth JSON) to token.json if needed."""
+    raw = os.environ.get("YT_TOKEN", "")
+    if raw and not os.path.exists("token.json"):
+        with open("token.json", "w", encoding="utf-8") as fh:
+            fh.write(raw)
 
 
 def interpret_upload_status(response):
@@ -124,7 +170,7 @@ def record_upload_feedback(entry, path="data/upload_feedback.json"):
 
 def upload(video, title, description, privacy, publish_at=None, tags=None, category_id="27",
            topic="", fmt="", verify=True, process_timeout=300,
-           language="", localizations=None):
+           language="", localizations=None, contains_synthetic=False):
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
@@ -141,6 +187,7 @@ def upload(video, title, description, privacy, publish_at=None, tags=None, categ
     # upload-only token that read silently always fell back to manual stats.
     scopes = ["https://www.googleapis.com/auth/youtube.upload",
               "https://www.googleapis.com/auth/youtube.readonly"]
+    _materialize_token_from_secret()
     creds = None
     if os.path.exists("token.json"):
         creds = Credentials.from_authorized_user_file("token.json", scopes)
@@ -148,18 +195,23 @@ def upload(video, title, description, privacy, publish_at=None, tags=None, categ
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            if os.environ.get("CI") or not os.path.exists("client_secrets.json"):
+            if (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
+                    or not os.path.exists("client_secrets.json")):
                 raise SystemExit(
-                    "No valid token.json and an interactive OAuth flow is not "
-                    "possible here (headless/CI). Provide a token.json with a "
-                    "refresh token (e.g. from the YT_TOKEN secret), or run "
-                    "src.upload locally once to consent.")
+                    "No valid YouTube OAuth token. In CI, set the YT_TOKEN secret "
+                    "to the channel owner's token JSON (refresh token included). "
+                    "This pipeline does not open a browser in CI. Locally, run "
+                    "once with client_secrets.json to consent, then reuse token.json.")
             flow = InstalledAppFlow.from_client_secrets_file("client_secrets.json", scopes)
             creds = flow.run_local_server(port=0)
         with open("token.json", "w", encoding="utf-8") as fh:
             fh.write(creds.to_json())
     youtube = build("youtube", "v3", credentials=creds)
     status = {"privacyStatus": privacy}
+    if contains_synthetic:
+        # YouTube Data API: tell viewers the video contains altered or
+        # synthetic media. Omitted when every visual is archival or a gradient.
+        status["containsSyntheticMedia"] = True
     if publish_at:
         # Scheduled publishing requires private + publishAt; YouTube
         # flips it public at publishAt. Never combine publishAt with
@@ -258,6 +310,10 @@ def main(argv=None):
     parser.add_argument("--format", default="", choices=["", "short", "long"],
                         help="Use this format's peak window for --publish-at-peak.")
     parser.add_argument("--config", default="config.yaml")
+    parser.add_argument("--episode-dir", default="",
+                        help="Episode package directory; upload requires <dir>/approval.json.")
+    parser.add_argument("--contains-synthetic", action="store_true",
+                        help="Set YouTube status.containsSyntheticMedia (AI/reconstructed visuals).")
     args = parser.parse_args(argv)
     config = load_config(args.config)
     category_id = str(config.get("youtube_category_id", "27") or "27")
@@ -291,19 +347,18 @@ def main(argv=None):
         print("DRY RUN — nothing uploaded:")
         print(json.dumps(plan(args.video, args.title, args.description, privacy,
                               publish_at=publish_at, category_id=category_id,
-                              language=language, localizations=localizations), indent=2))
+                              language=language, localizations=localizations,
+                              contains_synthetic=args.contains_synthetic), indent=2))
         return 0
-    if os.environ.get("UPLOAD_ENABLED", "") != "true":
-        print("ERROR: Refusing to upload: UPLOAD_ENABLED is not 'true'. "
-              "Use --dry-run, or set UPLOAD_ENABLED=true explicitly.", file=sys.stderr)
-        return 1
+    assert_upload_permitted(args.episode_dir)
     tags = [t.strip() for t in args.tags.split(",") if t.strip()] or None
     upload(args.video, args.title, args.description, privacy,
            publish_at=publish_at, tags=tags, category_id=category_id,
            topic=args.topic, fmt=args.format,
            verify=bool(config.get("verify_upload", True)),
            process_timeout=int(config.get("upload_process_timeout", 300) or 300),
-           language=language, localizations=localizations)
+           language=language, localizations=localizations,
+           contains_synthetic=args.contains_synthetic)
     return 0
 
 

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thedeepscan.local/schemas/episode.schema.json",
+  "title": "Deep Scan episode package",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["id", "topic", "status", "research", "audit", "script", "creative", "production", "qa"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "topic": {"type": "string", "minLength": 1},
+    "status": {"type": "string"},
+    "research": {
+      "type": "object",
+      "required": ["claims"],
+      "properties": {
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "text", "classification", "sources"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "text": {"type": "string", "minLength": 1},
+              "classification": {"enum": ["KNOWN", "DEBATED", "UNKNOWN"]},
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["title", "url", "publisher", "type"],
+                  "properties": {
+                    "title": {"type": "string"},
+                    "url": {"type": "string"},
+                    "publisher": {"type": "string"},
+                    "type": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "required": ["research_approved", "script_approved"],
+      "properties": {
+        "research_approved": {"type": "boolean"},
+        "script_approved": {"type": "boolean"},
+        "notes": {"type": "string"}
+      }
+    },
+    "script": {
+      "type": "object",
+      "required": ["long_text", "shorts"],
+      "properties": {
+        "long_text": {"type": "string"},
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "claim_ids"],
+            "properties": {
+              "text": {"type": "string"},
+              "claim_ids": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "shorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "claim_ids"],
+            "properties": {
+              "text": {"type": "string"},
+              "claim_ids": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "creative": {
+      "type": "object",
+      "required": ["scenes", "thumbnail_text", "title"],
+      "properties": {
+        "title": {"type": "string"},
+        "thumbnail_text": {"type": "string"},
+        "scenes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["narration", "visual_query", "asset_type", "ai_generated"],
+            "properties": {
+              "narration": {"type": "string"},
+              "visual_query": {"type": "string"},
+              "asset_type": {"type": "string"},
+              "ai_generated": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "production": {"type": "object"},
+    "qa": {"type": "object"}
+  }
+}

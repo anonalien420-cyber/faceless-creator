@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 local = ["kokoro", "soundfile"]
+align = ["faster-whisper"]
 paid = ["elevenlabs"]
 llm = ["openai"]
 schema = ["pydantic>=2,<3"]

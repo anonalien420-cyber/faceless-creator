@@ -1,11 +1,9 @@
 """Thumbnail generator (PIL/ffmpeg, no paid API, no copied art).
 
-Clickbait STYLE, not clickbait lies. Design: bold, high-contrast,
-large expressive focal crop from the video's own HD visual, max 3-4
-huge words, curiosity-gap text ("You Won't Believe #3",
-"Stop Doing This", "The $X Mistake"), bright accent colours, strong
-outline/shadow, and a before/after contrast where the video supports
-it (the script actually talks about a before/after change).
+Design: bold, high-contrast, large focal crop from the video's own
+visual, max 3-4 huge words. The words come from the episode title or
+hook, not from a stock clickbait line. A before/after split is drawn
+only when the script actually talks about a before and an after.
 
 Two variants per video (different text + focal crop) so the creator
 can A/B pick in the review queue; both are logged to data/seo.json
@@ -129,8 +127,11 @@ def validate_claim(text, script_text, topic="", n_items=None):
             return False, f"money amount {amount!r} is not in the script"
     for num in re.findall(r"#(\d+)", text):
         n = int(num)
+        marker = f"#{num}"
         if n_items is not None and n > n_items:
             return False, f"#{n} does not exist (script has {n_items} items)"
+        if marker not in script_lower and marker not in (topic or "").lower():
+            return False, f"{marker} is not a numbered point in the script or topic"
     for word in re.findall(r"[a-z']+", text.lower()):
         if word in GENERIC_WORDS or word in topic_words or len(word) <= 2:
             continue
@@ -151,21 +152,37 @@ def fallback_line(topic):
     return " ".join(words[:3]) + "?"
 
 
-def curiosity_lines(topic, script_text, n_items):
-    """Two curiosity-gap lines for the A/B variants, validated.
+def _line_from(text, limit=4):
+    words = re.findall(r"[A-Za-z0-9']+", text or "")
+    return " ".join(words[:limit])
 
-    Line A: 'Stop Doing This' (generic, always truthful as a hook).
-    Line B: 'You Won't Believe #3' when the script has >= 3 items,
-    else 'The Big Mistake' (generic). A '$X Mistake' line is only
-    offered when the script actually contains that amount — callers
-    can pass a validated custom line instead via --text.
+
+def curiosity_lines(topic, script_text, n_items=None, title="", hook=""):
+    """Two accurate lines from the title and the hook, max 4 words each.
+
+    Stock lines such as "You Won't Believe #3" or "Stop Doing This" are
+    not generated. A candidate that fails validate_claim falls back to
+    the topic so the thumbnail cannot invent a claim.
     """
-    lines = ["Stop Doing This"]
-    if n_items and n_items >= 3:
-        lines.append("You Won't Believe #3")
-    else:
-        lines.append("The Big Mistake")
-    return lines
+    candidates = []
+    for source in (title, hook, topic):
+        line = _line_from(source, 4)
+        if line and line not in candidates:
+            candidates.append(line)
+    if not candidates:
+        candidates.append(fallback_line(topic))
+    checked = []
+    for line in candidates:
+        ok, _reason = validate_claim(line, script_text, topic=topic, n_items=n_items)
+        chosen = line if ok else fallback_line(topic)
+        if chosen not in checked:
+            checked.append(chosen)
+    while len(checked) < 2:
+        fallback = fallback_line(topic)
+        checked.append(fallback if fallback not in checked else checked[0])
+        if checked[-1] == checked[0] and len(checked) >= 2:
+            break
+    return checked[:2]
 
 
 def make_thumbnail(text, output, image=None, video=None, fmt="long",
@@ -228,7 +245,7 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
         draw.text((mid + 20, 20), "AFTER", font=small, fill="white",
                   stroke_width=3, stroke_fill="black")
     try:
-        font = ImageFont.truetype(font_name, 110 if fmt == "long" else 130)
+        font = ImageFont.truetype(font_name, 92 if fmt == "long" else 84)
     except OSError:
         font = ImageFont.load_default()
     # Wrap the (max 4) words into at most 2 lines.
@@ -242,8 +259,8 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
             current = trial
     if current:
         lines.append(current)
-    lines = lines[:2]
-    line_h = 130 if fmt == "long" else 150
+    lines = lines[:3]
+    line_h = 100 if fmt == "long" else 96
     total_h = len(lines) * line_h
     y = height - band_h + (band_h - total_h) // 2 + 10
     for line in lines:
@@ -264,7 +281,7 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
 
 def generate_variants(topic, script_text, outdir, slug, image=None,
                       video=None, fmt="long", n_items=None, custom_text="",
-                      brand=None):
+                      brand=None, title="", hook=""):
     """Generate 2 A/B variants. Returns list of (path, text, qa_ok, qa_detail).
 
     Variant A uses a saliency-aware focal crop (keeps the subject in
@@ -272,10 +289,9 @@ def generate_variants(topic, script_text, outdir, slug, image=None,
     alternate accent. Both carry the brand font so they match the cards."""
     before_after = ("before" in (script_text or "").lower()
                     and "after" in (script_text or "").lower())
+    lines = curiosity_lines(topic, script_text, n_items, title=title or topic, hook=hook)
     if custom_text:
-        lines = [custom_text, curiosity_lines(topic, script_text, n_items)[1]]
-    else:
-        lines = curiosity_lines(topic, script_text, n_items)
+        lines = [custom_text, lines[1] if len(lines) > 1 else fallback_line(topic)]
     alt_accent = (227, 53, 13)
     if brand is not None:
         try:
@@ -353,7 +369,8 @@ def main(argv=None):
         results = generate_variants(args.topic, args.script_text, args.outdir,
                                     args.slug, image=args.image or None,
                                     video=args.video or None, fmt=args.format,
-                                    n_items=n_items, custom_text=args.text)
+                                    n_items=n_items, custom_text=args.text,
+                                    title=args.topic, hook=args.script_text)
         print(json.dumps(results, indent=2))
         return 0 if all(r["qa_ok"] for r in results) else 1
     if not args.output:

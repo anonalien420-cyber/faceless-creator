@@ -1,0 +1,70 @@
+{
+  "id": "fixture-giza-pyramid-short",
+  "topic": "The Great Pyramid of Giza",
+  "status": "approved",
+  "research": {
+    "claims": [
+      {
+        "id": "c1",
+        "text": "The Great Pyramid of Giza served as the tomb of the Fourth Dynasty pharaoh Khufu.",
+        "classification": "KNOWN",
+        "sources": [
+          {
+            "title": "Great Pyramid of Giza",
+            "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza",
+            "publisher": "Wikipedia",
+            "type": "encyclopedia"
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "text": "The Great Pyramid was the tallest man-made structure in the world for more than 3,800 years.",
+        "classification": "KNOWN",
+        "sources": [
+          {
+            "title": "Great Pyramid of Giza",
+            "url": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza",
+            "publisher": "Wikipedia",
+            "type": "encyclopedia"
+          }
+        ]
+      }
+    ]
+  },
+  "audit": {
+    "research_approved": true,
+    "script_approved": true,
+    "notes": "TEST FIXTURE only. Two cited encyclopedia facts. Not for publishing. No approval.json, so upload stays off."
+  },
+  "script": {
+    "long_text": "",
+    "paragraphs": [],
+    "shorts": [
+      {
+        "text": "Pharaoh Khufu of the Fourth Dynasty was buried in the Great Pyramid of Giza. For more than 3,800 years that pyramid was the tallest man-made structure on earth. Those two points are the ones this short actually cites.",
+        "claim_ids": ["c1", "c2"]
+      }
+    ]
+  },
+  "creative": {
+    "scenes": [
+      {
+        "narration": "Pharaoh Khufu of the Fourth Dynasty was buried in the Great Pyramid of Giza.",
+        "visual_query": "Great Pyramid of Giza",
+        "asset_type": "archival_still",
+        "ai_generated": false
+      },
+      {
+        "narration": "For more than 3,800 years that pyramid was the tallest man-made structure on earth.",
+        "visual_query": "Giza pyramid complex",
+        "asset_type": "archival_still",
+        "ai_generated": false
+      }
+    ],
+    "thumbnail_text": "Great Pyramid of Giza",
+    "title": "The Great Pyramid of Giza"
+  },
+  "production": {},
+  "qa": {}
+}

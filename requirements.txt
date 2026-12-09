@@ -25,3 +25,6 @@ PyYAML>=6.0,<7
 #   openai                   (research LLM api tier; or use the REST path)
 # Optional stricter config schema:
 #   pydantic>=2,<3
+# Optional caption alignment when a TTS engine writes no word timings
+# (Kokoro and Edge already write timings; this is the fallback):
+#   faster-whisper   (CPU, free; pip install faster-whisper)
