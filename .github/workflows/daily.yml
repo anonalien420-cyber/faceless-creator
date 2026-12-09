@@ -107,6 +107,10 @@ jobs:
           path: |
             data/videos_long/**/*.mp4
             data/videos_short/**/*.mp4
+            data/videos_long/**/*.ass
+            data/videos_short/**/*.ass
+            data/videos_long/**/*.srt
+            data/videos_short/**/*.srt
       - name: Upload run outputs
         if: always()
         uses: actions/upload-artifact@v4
@@ -126,4 +130,6 @@ jobs:
             data/credits.md
             data/videos_long/**
             data/videos_short/**
+            data/**/*.ass
+            data/**/*.srt
             episodes/**
