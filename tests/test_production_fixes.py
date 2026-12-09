@@ -41,6 +41,13 @@ class WorkflowWiringTests(unittest.TestCase):
             self.assertFalse(stripped.startswith("videos_long"))
             self.assertFalse(stripped.startswith("videos_short"))
 
+    def test_weekly_write_permission_is_job_scoped(self):
+        import yaml
+        document = yaml.safe_load(
+            (ROOT / ".github/workflows/weekly-review.yml").read_text(encoding="utf-8"))
+        self.assertEqual(document["permissions"]["contents"], "read")
+        self.assertEqual(document["jobs"]["review"]["permissions"]["contents"], "write")
+
     def test_weekly_review_does_not_push_main(self):
         text = (ROOT / ".github/workflows/weekly-review.yml").read_text(encoding="utf-8")
         self.assertNotIn('git push origin "HEAD:${GITHUB_REF_NAME}"', text)
@@ -108,6 +115,14 @@ class PronunciationTests(unittest.TestCase):
         self.assertIn("giza", terms)
         self.assertIn("antikythera", terms)
 
+    def test_merge_lexicon_override_wins(self):
+        base = [("Giza", "Geezah"), ("Khufu", "Koofoo"), ("Saqqara", "Sakkara")]
+        merged = pronounce.merge_lexicon(base, {"Khufu": "Khoofoo", "Giza": "not two words"})
+        spoken = {term.lower(): say for term, say in merged}
+        self.assertEqual(spoken["khufu"], "Khoofoo")
+        self.assertEqual(spoken["giza"], "Geezah")
+        self.assertEqual(spoken["saqqara"], "Sakkara")
+
     def test_apply_replaces_whole_words_only(self):
         entries = [("Khufu", "Koofoo"), ("Giza", "Geezah")]
         spoken = pronounce.apply_lexicon("Khufu built at Giza.", entries)
@@ -140,6 +155,13 @@ class ArchivalLicenseTests(unittest.TestCase):
         self.assertFalse(archival.license_allowed(
             "", "https://creativecommons.org/licenses/by-nd/4.0/"))
 
+    def test_nd_license_is_rejected(self):
+        self.assertFalse(archival.license_allowed("CC BY-ND 4.0"))
+        self.assertFalse(archival.license_allowed("NoDerivatives"))
+        self.assertFalse(archival.license_allowed(
+            "", "https://creativecommons.org/licenses/by-nd/4.0/"))
+        self.assertTrue(archival.license_allowed("CC BY-SA 4.0"))
+
 
 class EpisodeGateTests(unittest.TestCase):
     def setUp(self):
@@ -155,7 +177,7 @@ class EpisodeGateTests(unittest.TestCase):
         state = episode.load_episode_package(str(self.fixture))
         self.assertTrue(state["episode"]["audit"]["research_approved"])
         self.assertTrue(state["episode"]["audit"]["script_approved"])
-        self.assertEqual(state["long_scripts"], [])
+        self.assertEqual(len(state["long_scripts"]), 1)
         self.assertEqual(len(state["short_scripts"]), 1)
         short = state["short_scripts"][0]
         self.assertEqual(short["thumbnail_text"], "Great Pyramid of Giza")
@@ -203,6 +225,31 @@ class EpisodeGateTests(unittest.TestCase):
         }]
         errors, _warnings = episode.check_citations(episode_doc)
         self.assertTrue(any("non-lead" in error for error in errors))
+
+    def test_refuses_status_before_creative_ready_and_empty_creative(self):
+        document = json.loads((self.fixture / "episode.json").read_text(encoding="utf-8"))
+        document["status"] = "script_approved"
+        with self.assertRaisesRegex(SystemExit, "creative_ready"):
+            episode.evidence_gate(document)
+        document["status"] = "creative_ready"
+        document["creative"]["title"] = "  "
+        document["creative"]["thumbnail_text"] = ""
+        document["creative"]["scenes"] = []
+        with self.assertRaisesRegex(SystemExit, "creative.title"):
+            episode.evidence_gate(document)
+
+    def test_refuses_long_text_that_adds_uncited_words(self):
+        document = json.loads((self.fixture / "episode.json").read_text(encoding="utf-8"))
+        document["script"]["long_text"] += " An extra sentence nobody cited."
+        with self.assertRaisesRegex(SystemExit, "long_text"):
+            episode.evidence_gate(document)
+
+    def test_uncertainty_phrases_cover_silence_and_attribution(self):
+        for phrase in (
+            "the record is silent", "no record", "not known", "unclear",
+            "disputed", "according to", "claims",
+        ):
+            self.assertTrue(episode._UNCERTAIN.search("Note: " + phrase + " in the sources"))
 
     def test_file_path_resolves_to_parent_directory(self):
         path = str(self.fixture / "episode.json")
@@ -260,6 +307,49 @@ class CaptionPhraseTests(unittest.TestCase):
                 count = len(body.split())
                 self.assertGreaterEqual(count, 1)
                 self.assertLessEqual(count, 4)
+
+
+class EpisodeWriteBackTests(unittest.TestCase):
+    def test_write_episode_result_keeps_the_long_paths_and_lists_every_video(self):
+        from src.run import _write_episode_result
+        document = json.loads(
+            (ROOT / "episodes" / "giza-pyramid-short" / "episode.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            path = os.path.join(temp, "episode.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(document, fh)
+            os.makedirs(os.path.join(temp, "data"))
+            with open(os.path.join(temp, "data", "thumbnails.json"), "w", encoding="utf-8") as fh:
+                json.dump({"The Great Pyramid of Giza": [
+                    {"path": "data/thumbnails/giza-thumb-a.png", "text": "Great Pyramid of Giza"},
+                ]}, fh)
+            state = {"episode": document, "path": path, "evidence_warnings": []}
+            previous = os.getcwd()
+            os.chdir(temp)
+            try:
+                _write_episode_result(state, "production_done", [
+                    {"format": "long", "video": "data/videos_long/01-giza.mp4",
+                     "script": {"topic": "The Great Pyramid of Giza"},
+                     "qa_report": "data/qa_long.json"},
+                    {"format": "short", "video": "data/videos_short/01-giza.mp4",
+                     "script": {"topic": "The Great Pyramid of Giza"},
+                     "qa_report": "data/qa_short.json"},
+                ], ["data/qa_long.json", "data/qa_short.json"])
+            finally:
+                os.chdir(previous)
+            written = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.assertEqual(written["qa"]["status"], "not_started")
+        self.assertEqual(written["production"]["mp4_path"], "data/videos_long/01-giza.mp4")
+        self.assertEqual(written["production"]["thumbnail_path"], "data/thumbnails/giza-thumb-a.png")
+        self.assertEqual(
+            [item["kind"] for item in written["production"]["videos"]],
+            ["long", "short"])
+        self.assertEqual(
+            written["production"]["videos"][1]["subtitle_path"],
+            "data/videos_short/01-giza.mp4.ass")
+        stamp = written["history"][-1]["at"]
+        self.assertTrue(stamp.endswith("-06:00") or stamp.endswith("-05:00"), stamp)
+        self.assertEqual(written["history"][-1]["agent"], "pipeline")
 
 
 class CreditsTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 {
   "id": "giza-pyramid-short",
   "topic": "The Great Pyramid of Giza",
-  "status": "script_approved",
+  "status": "creative_ready",
   "research": {
     "summary": "TEST FIXTURE. Two KNOWN claims, each with a non-lead source. Not for publishing.",
     "claims": [
@@ -46,7 +46,7 @@
     "flagged_claims": []
   },
   "script": {
-    "long_text": "",
+    "long_text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza. UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
     "paragraphs": [
       {
         "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",

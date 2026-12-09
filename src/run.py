@@ -826,26 +826,41 @@ def _write_episode_result(episode_state, status, outputs, qa_reports):
         from src.episode import actions_run_url, update_episode
     except ImportError:
         from episode import actions_run_url, update_episode
-    mp4_path = None
-    for item in outputs or []:
-        if item.get("video"):
-            mp4_path = item["video"]
-            break
-    thumbnail_path = None
+    thumb_map = {}
     thumb_file = "data/thumbnails.json"
     if os.path.exists(thumb_file):
         try:
             with open(thumb_file, encoding="utf-8") as fh:
-                thumb_map = json.load(fh)
-            for group in thumb_map.values():
-                for thumb in group or []:
-                    if isinstance(thumb, dict) and thumb.get("path"):
-                        thumbnail_path = thumb["path"]
-                        break
-                if thumbnail_path:
-                    break
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                thumb_map = loaded
         except (OSError, ValueError):
-            thumbnail_path = None
+            thumb_map = {}
+
+    def thumb_for(topic):
+        for thumb in thumb_map.get(topic) or []:
+            if isinstance(thumb, dict) and thumb.get("path"):
+                return thumb["path"]
+        return None
+
+    videos = []
+    long_mp4 = None
+    long_thumb = None
+    for item in outputs or []:
+        script = item.get("script") or {}
+        video = item.get("video")
+        kind = item.get("format") or ""
+        thumb = thumb_for(script.get("topic", ""))
+        subtitle = (video + ".ass") if video else None
+        videos.append({
+            "kind": kind,
+            "mp4_path": video,
+            "thumbnail_path": thumb,
+            "subtitle_path": subtitle,
+        })
+        if kind == "long" and video:
+            long_mp4 = video
+            long_thumb = thumb
     ok = status == "production_done"
     warnings = episode_state.get("evidence_warnings") or []
     note = "Render finished." if ok else "Render failed before a finished package."
@@ -857,8 +872,9 @@ def _write_episode_result(episode_state, status, outputs, qa_reports):
         production={
             "status": "done" if ok else "failed",
             "run_url": actions_run_url(),
-            "mp4_path": mp4_path,
-            "thumbnail_path": thumbnail_path,
+            "mp4_path": long_mp4,
+            "thumbnail_path": long_thumb,
+            "videos": videos,
             "artifact_name": "faceless-videos" if os.environ.get("GITHUB_ACTIONS") else None,
             "error": None if ok else "pipeline failed",
             "render_qa": list(qa_reports or []),

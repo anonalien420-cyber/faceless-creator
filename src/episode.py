@@ -16,7 +16,8 @@ Render notes go under production.
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 CLASSIFICATIONS = {"KNOWN", "DEBATED", "UNKNOWN"}
 SCHEMA_PATH = os.path.join(
@@ -30,10 +31,14 @@ _LEAD_URL = re.compile(
     r"blogspot\.|wordpress\.com|medium\.com|\bblog\b",
     re.IGNORECASE,
 )
+# Statuses from which a render may start. production_failed is a retry.
+RENDER_STATUSES = {"creative_ready", "production_running", "production_failed"}
+_CHICAGO = ZoneInfo("America/Chicago")
 _UNCERTAIN = re.compile(
     r"\b(may|might|could|possibly|perhaps|unclear|unknown|debated|disputed|"
     r"unconfirmed|contested|uncertain|alleged|speculation|speculative|"
-    r"not known|open question|remains unclear)\b",
+    r"not known|no record|claims|open question|remains unclear)\b|"
+    r"the record is silent|according to",
     re.IGNORECASE,
 )
 
@@ -146,17 +151,67 @@ def check_citations(episode):
     return errors, warnings
 
 
+def normalize_ws(text):
+    """Collapse whitespace so paragraph joins compare stably."""
+    return re.sub(r"\s+", " ", str(text or "")).strip()
+
+
+def joined_paragraph_text(script):
+    parts = []
+    for paragraph in (script or {}).get("paragraphs") or []:
+        if isinstance(paragraph, dict) and str(paragraph.get("text") or "").strip():
+            parts.append(str(paragraph["text"]))
+    return " ".join(parts)
+
+
+def assert_render_package(episode):
+    """Refuse unless the package is ready to shoot and the long text is cited.
+
+    Status must be creative_ready, production_running, or production_failed
+    (a retry). creative.title, creative.thumbnail_text, and creative.scenes
+    must be non-empty. script.long_text must match the paragraph texts once
+    whitespace is normalized, so narration cannot add uncited sentences.
+    """
+    status = episode.get("status")
+    if status not in RENDER_STATUSES:
+        raise SystemExit(
+            "Refusing to render: status must be creative_ready, "
+            f"production_running, or production_failed (got {status!r}).")
+    creative = episode.get("creative") if isinstance(episode.get("creative"), dict) else {}
+    missing = []
+    if not str(creative.get("title") or "").strip():
+        missing.append("creative.title")
+    if not str(creative.get("thumbnail_text") or "").strip():
+        missing.append("creative.thumbnail_text")
+    scenes = creative.get("scenes")
+    if not isinstance(scenes, list) or not scenes:
+        missing.append("creative.scenes")
+    if missing:
+        raise SystemExit("Refusing to render: empty " + ", ".join(missing) + ".")
+    script = episode.get("script") or {}
+    if normalize_ws(script.get("long_text")) != normalize_ws(joined_paragraph_text(script)):
+        raise SystemExit(
+            "Refusing to render: script.long_text does not match the joined "
+            "paragraph texts.")
+
+
 def evidence_gate(episode):
-    """Raise SystemExit unless a human approved research and the script."""
+    """Raise SystemExit unless research, the script, and the creative package are ready."""
     audit = episode.get("audit") or {}
     if audit.get("research_approved") is not True or audit.get("script_approved") is not True:
         raise SystemExit(
             "Refusing to render: audit.research_approved and audit.script_approved "
             "must both be true (evidence gate).")
+    assert_render_package(episode)
     errors, warnings = check_citations(episode)
     if errors:
         raise SystemExit("Refusing to render: evidence gate failed:\n- " + "\n- ".join(errors))
     return warnings
+
+
+def chicago_now():
+    """ISO 8601 timestamp in America/Chicago, including the UTC offset."""
+    return datetime.now(_CHICAGO).isoformat()
 
 
 def _facts_for(episode, claim_ids):
@@ -321,7 +376,7 @@ def update_episode(state, status, production, note):
         "agent": "pipeline",
         "by": "pipeline",
         "status": status,
-        "at": datetime.now(timezone.utc).isoformat(),
+        "at": chicago_now(),
         "note": note,
     })
     episode["history"] = history
