@@ -1,0 +1,12 @@
+# Spoken forms for historical names and places, applied to text immediately
+# before Kokoro (or Edge TTS) runs. Captions keep the written spelling when
+# the spoken form is a single word. Values must be one token (no spaces).
+# Longest term wins. This file is free and offline — no API key.
+#
+# Examples are names the default English G2P often mis-stresses.
+Tutankhamun: Tootahnkahmun
+Giza: Geezah
+Antikythera: Antikeethera
+Khufu: Koofoo
+Saqqara: Sakkara
+Nefertiti: Nefertitee

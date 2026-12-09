@@ -347,6 +347,8 @@ class ConfigValidationTests(unittest.TestCase):
         shipped = config.load_config("config.yaml")
         self.assertEqual(config.validate_config(shipped), [])
         self.assertEqual(shipped["script_style"], "narrative")
+        # Shipped config requires a script review. CI passes
+        # --skip-script-review; --episode uses the audit gate instead.
         self.assertTrue(shipped["script_review_required"])
 
     def test_nested_brand_parses_in_fallback(self):

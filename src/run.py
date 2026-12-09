@@ -140,8 +140,9 @@ def write_log(log):
 def run_cmd(cmd, step, log):
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        log_step(log, step, "FAILED", (result.stderr or result.stdout)[-500:])
-        raise SystemExit(f"Step failed: {step} (exit {result.returncode})")
+        tail = (result.stderr or result.stdout or "")[-800:]
+        log_step(log, step, "FAILED", tail[-500:])
+        raise SystemExit(f"Step failed: {step} (exit {result.returncode}): {tail}")
     log_step(log, step, "ok", (result.stdout or "").strip().splitlines()[-1]
              if result.stdout.strip() else "")
     return result
@@ -168,7 +169,7 @@ def run_step(log, step, cmd, args, module=None, argv=None):
         out = buf.getvalue()
         if rc not in (0, None):
             log_step(log, step, "FAILED", out[-500:])
-            raise SystemExit(f"Step failed: {step} (exit {rc})")
+            raise SystemExit(f"Step failed: {step} (exit {rc}): {out[-800:]}")
         last = out.strip().splitlines()[-1] if out.strip() else ""
         log_step(log, step, "ok", last)
         return out
@@ -372,9 +373,25 @@ def upload_outputs(log, outputs, niche, config, args, seo_entries=None, long_tit
         elif long_title:
             # Funnel: Shorts push to the same-day long video.
             description += f"\n\nWatch the full deep dive today: {long_title}"
+        try:
+            from src.credits import SYNTHETIC_DISCLOSURE, description_credits
+        except ImportError:
+            from credits import SYNTHETIC_DISCLOSURE, description_credits
+        credit_text = description_credits()
+        if credit_text and credit_text not in description:
+            description += "\n\n" + credit_text
+        if script.get("description"):
+            description = script["description"].strip() + "\n\n" + description
+        disclosure = script.get("ai_disclosure") or SYNTHETIC_DISCLOSURE
+        if script.get("contains_synthetic") and disclosure and disclosure not in description:
+            description += "\n\n" + disclosure
         cmd = [sys.executable, "-m", "src.upload", "--video", video,
                "--title", title, "--description", description,
                "--niche", niche, "--topic", script["topic"], "--format", fmt]
+        if script.get("contains_synthetic"):
+            cmd.append("--contains-synthetic")
+        if getattr(args, "episode", ""):
+            cmd += ["--episode-dir", args.episode]
         if seo and seo.get("tags"):
             cmd += ["--tags", ",".join(seo["tags"])]
         if args.public or args.auto_public:
@@ -481,6 +498,10 @@ def main(argv=None):
                         help="Upload private with publishAt = next peak window (Shorts and long-form windows differ).")
     parser.add_argument("--niche", default="",
                         help="Run one chosen niche only (overrides ranking).")
+    parser.add_argument("--episode", default="",
+                        help="Render an approved episode directory (episode.json) "
+                             "instead of auto-trends. Refuses unless "
+                             "audit.research_approved and audit.script_approved are true.")
     parser.add_argument("--list-niches", action="store_true",
                         help="Print the niche ranking and stop (no videos, no upload).")
     parser.add_argument("--skip-video", action="store_true")
@@ -508,8 +529,26 @@ def main(argv=None):
             [sys.executable, "-m", "src.trends", "--rank-niches",
              "--input", args.trends_input])
         return result.returncode
+    episode_state = None
+    if args.episode:
+        try:
+            from src.episode import load_episode_package
+        except ImportError:
+            from episode import load_episode_package
+        episode_state = load_episode_package(args.episode)
     pending_review = None
-    if args.resume_reviewed:
+    if args.episode:
+        niche = episode_state["episode"].get("topic") or "episode"
+        long_count = len(episode_state["long_scripts"])
+        short_count = len(episode_state["short_scripts"])
+        os.makedirs("data", exist_ok=True)
+        with open(SCRIPT_REVIEW_FILES["long"], "w", encoding="utf-8") as fh:
+            json.dump(episode_state["long_scripts"], fh, indent=2)
+        with open(SCRIPT_REVIEW_FILES["short"], "w", encoding="utf-8") as fh:
+            json.dump(episode_state["short_scripts"], fh, indent=2)
+        print(f"Episode package: {episode_state['path']} "
+              f"({long_count} long, {short_count} short). Evidence gate passed.")
+    elif args.resume_reviewed:
         pending_review = load_script_review_state()
         niche = pending_review["niche"]
         if args.niche and args.niche != niche:
@@ -563,14 +602,23 @@ def main(argv=None):
     # Reset the on-disk log now (plain overwrite, no merge) so subprocess
     # appends (narrate/music) during this run accumulate on THIS run's log,
     # not the previous run's. The final write_log() merges them back in.
+    # Credits are reset for the same reason.
     with open("data/run_log.json", "w", encoding="utf-8") as fh:
         json.dump(log, fh, indent=2)
+    try:
+        from src.credits import reset_credits
+    except ImportError:
+        from credits import reset_credits
+    reset_credits()
     all_outputs, all_qa = [], []
     try:
         if args.resume_reviewed:
             validate_reviewed_scripts()
             log_step(log, "script_review", "ok",
                      "edited scripts passed pre-narration checks; approval recorded by --resume-reviewed")
+        elif args.episode:
+            log_step(log, "episode", "ok",
+                     f"approved package {episode_state['episode'].get('id', args.episode)}")
         else:
             trends_argv = ["--input", args.trends_input, "--niche", niche,
                            "--output", "data/top5.json", "--compare", "data/compare.md"]
@@ -632,9 +680,9 @@ def main(argv=None):
             all_qa.extend(qa_reports)
         # Combined QA report for the run (per-video reports also exist).
         with open("data/qa_report.json", "w", encoding="utf-8") as fh:
-            json.dump({"run": log["started_at"], "niche": niche,
-                       "reports": all_qa,
-                       "videos": [o["video"] for o in all_outputs]}, fh, indent=2)
+            json.dump(combined_qa_report(
+                log["started_at"], niche, all_qa, all_outputs,
+                (episode_state or {}).get("evidence_warnings")), fh, indent=2)
         log_step(log, "qa:all", "ok",
                  f"{len(all_outputs)} video(s) passed QA: "
                  + ", ".join(o["video"] for o in all_outputs))
@@ -642,7 +690,7 @@ def main(argv=None):
         # + QA pass (never before, never on a failed run).
         episode = None
         series_name = config.get("series_name", "") if config.get("series_enabled") else ""
-        if series_name:
+        if series_name and not args.episode:
             state_path = "data/series_state.json"
             state = {"next_episode": 1, "episodes": []}
             if os.path.exists(state_path):
@@ -678,8 +726,14 @@ def main(argv=None):
                     results = generate_variants(
                         script["topic"], script["text"], "data/thumbnails",
                         slug(script["topic"]), video=item["video"], fmt=fmt,
-                        n_items=n_items, brand=brand)
-                    thumb_map[script["topic"]] = results
+                        n_items=n_items, brand=brand,
+                        title=script.get("title") or script["topic"],
+                        hook=script.get("hook") or "",
+                        custom_text=script.get("thumbnail_text") or "",
+                        rank=script.get("rank") or 1)
+                    thumb_map[f"{fmt}|{script['topic']}"] = results
+                    if fmt == "long" or script["topic"] not in thumb_map:
+                        thumb_map[script["topic"]] = results
                     if not all(r["qa_ok"] for r in results):
                         log_step(log, f"thumbnail:{fmt}:{slug(script['topic'])}",
                                  "WARNING", "a thumbnail variant failed QA — "
@@ -732,18 +786,25 @@ def main(argv=None):
                          "data/engagement_drafts.json (+ .md) — human review, paste in Studio")
             except Exception as exc:
                 log_step(log, "engagement", "WARNING", f"engagement drafts failed ({exc})")
-    except SystemExit:
+    except SystemExit as exc:
         log["status"] = "FAILED"
         write_log(log)
+        detail = exc.code if isinstance(exc.code, str) else str(exc)
+        _write_episode_result(episode_state, status="production_failed",
+                              outputs=all_outputs, qa_reports=all_qa, error=detail)
         raise
-    except Exception:
+    except Exception as exc:
         # Unexpected errors (KeyError, FileNotFoundError, ...) must also
         # leave a FAILED log, not a stale "ok" one from a previous run.
         log["status"] = "FAILED"
         write_log(log)
+        detail = f"{type(exc).__name__}: {exc}"
+        _write_episode_result(episode_state, status="production_failed",
+                              outputs=all_outputs, qa_reports=all_qa, error=detail)
         raise
     log["status"] = "ok"
     log["finished_at"] = datetime.now(timezone.utc).isoformat()
+    _write_episode_result(episode_state, status="production_done", outputs=all_outputs, qa_reports=all_qa)
     if args.resume_reviewed and os.path.exists(SCRIPT_REVIEW_STATE):
         pending_review["status"] = "completed"
         pending_review["completed_at"] = log["finished_at"]
@@ -754,7 +815,7 @@ def main(argv=None):
     # glanceable metrics file per run (data/run_manifest.json).
     _write_manifest(log, all_outputs, niche, args)
     # Topic memory: record covered topics so future runs do not repeat them.
-    if config.get("topic_memory", True):
+    if config.get("topic_memory", True) and not args.episode:
         try:
             from src.script import record_topics
         except ImportError:
@@ -763,6 +824,84 @@ def main(argv=None):
     print(f"Run complete: {long_count} long-form + {short_count} Shorts. "
           "Log: data/run_log.json")
     return 0
+
+
+def combined_qa_report(started_at, niche, reports, outputs, evidence_warnings=None):
+    """The run-level QA file. Evidence warnings stay visible here."""
+    return {
+        "run": started_at,
+        "niche": niche,
+        "reports": reports,
+        "videos": [item.get("video") for item in outputs or []],
+        "evidence_warnings": list(evidence_warnings or []),
+    }
+
+
+def _write_episode_result(episode_state, status, outputs, qa_reports, error=None):
+    """Write production status back into episode.json. Does not touch qa."""
+    if not episode_state:
+        return
+    try:
+        from src.episode import actions_run_url, update_episode
+    except ImportError:
+        from episode import actions_run_url, update_episode
+    thumb_map = {}
+    thumb_file = "data/thumbnails.json"
+    if os.path.exists(thumb_file):
+        try:
+            with open(thumb_file, encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                thumb_map = loaded
+        except (OSError, ValueError):
+            thumb_map = {}
+
+    def thumb_for(topic, kind):
+        for key in (f"{kind}|{topic}", topic):
+            for thumb in thumb_map.get(key) or []:
+                if isinstance(thumb, dict) and thumb.get("path"):
+                    return thumb["path"]
+        return None
+
+    videos = []
+    long_mp4 = None
+    long_thumb = None
+    for item in outputs or []:
+        script = item.get("script") or {}
+        video = item.get("video")
+        kind = item.get("format") or ""
+        thumb = thumb_for(script.get("topic", ""), kind)
+        subtitle = (video + ".ass") if video else None
+        videos.append({
+            "kind": kind,
+            "mp4_path": video,
+            "thumbnail_path": thumb,
+            "subtitle_path": subtitle,
+        })
+        if kind == "long" and video:
+            long_mp4 = video
+            long_thumb = thumb
+    ok = status == "production_done"
+    warnings = episode_state.get("evidence_warnings") or []
+    note = "Render finished." if ok else "Render failed before a finished package."
+    if warnings:
+        note = note + " " + " ".join(warnings)
+    update_episode(
+        episode_state,
+        status="production_done" if ok else "production_failed",
+        production={
+            "status": "done" if ok else "failed",
+            "run_url": actions_run_url(),
+            "mp4_path": long_mp4,
+            "thumbnail_path": long_thumb,
+            "videos": videos,
+            "artifact_name": "faceless-videos" if os.environ.get("GITHUB_ACTIONS") else None,
+            "error": None if ok else (error or "pipeline failed"),
+            "render_qa": list(qa_reports or []),
+            "notes": " ".join(warnings),
+        },
+        note=note,
+    )
 
 
 def _narration_summary(log):

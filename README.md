@@ -106,11 +106,13 @@ python -m src.run --resume-reviewed
 The first command generates scripts and stops before narration, video
 rendering, QA, or upload. The second treats your edit as approval, checks
 the script metadata and sources, then continues. If checks fail, it stops
-before narration and explains what needs attention. Both the narrative
-style and review gate are defaults in the shipped `config.yaml`; ordinary
-`python -m src.run` runs therefore pause for review. To bypass the review
-for one run, pass `--skip-script-review`. Narrator voice and pacing still
-come from `config.yaml` and remain consistent across the resumed run.
+before narration and explains what needs attention. The shipped
+`config.yaml` sets `script_review_required: true`, so an ordinary
+`python -m src.run` stops after the scripts. Two bypasses are explicit:
+`--skip-script-review` (the daily GitHub Actions workflow passes this when
+it is not rendering an episode package), and `--episode`, which skips the
+checkpoint because the package audit flags are the gate. Narrator voice
+and pacing still come from `config.yaml`.
 
 The demo example file is clearly marked EXAMPLE — its titles and any
 figures are placeholders, not real stats. Replace it with
@@ -212,12 +214,14 @@ local tier without Kokoro (the locked narrator is never replaced).
 ## HD pictures and video that look better
 
 Flow in `video.py`, in order:
-1. **HD stock VIDEO clips first** — Pexels/Pixabay video API with
-   `--fetch-stock` (needs `PEXELS_API_KEY` / `PIXABAY_API_KEY`), or
-   URLs in `stock_video_urls`. 1080p minimum.
-2. **HD still images second** — 1920px+ wide, with Ken Burns motion,
-   only when no video clips are available.
-3. **Animated gradient fallback** — only when no visuals exist at all.
+1. **Keyless archival stills** — Wikimedia Commons, then Internet Archive,
+   then the Library of Congress. Only public-domain and CC BY / CC BY-SA
+   (no non-commercial). Each file's source URL and license are written to
+   `data/credits.md` and the YouTube description. Stills get Ken Burns motion.
+2. **Optional HD stock video** — Pexels/Pixabay when `PEXELS_API_KEY` or
+   `PIXABAY_API_KEY` is set, or URLs in `stock_video_urls`. 1080p minimum.
+3. **Animated gradient fallback** — only when no archival or stock visual
+   is available. The gradient is original; it is not a third-party asset.
 
 Rules: every visual is scaled to FILL 1080×1920 and cropped (aspect
 preserved — no stretch, no black bars). Any asset whose largest side
@@ -245,19 +249,18 @@ Why both formats:
 
 A full run (`src/run.py`) handles both formats: trends run once for the
 chosen niche, the #1 topic becomes the long-form script, #2 and #3 become
-Shorts, and after script approval every output goes through the same
-narrator/music pipeline and QA gate. The shipped config requires script
-approval before narration. The scheduled GitHub workflow therefore
-creates a review-checkpoint artifact; download it, edit the scripts in
-your repository workspace, and resume there. **Traction is not guaranteed**
+Shorts, and every output goes through the same narrator/music pipeline
+and QA gate. The shipped config pauses for script review
+(`script_review_required: true`) unless you pass `--skip-script-review`
+or `--episode`. **Traction is not guaranteed**
 — cadence and quality help, but no schedule promises views.
 
-## Peak-time publishing: render after script review
+## Peak-time publishing
 
-After approval, the resumed run renders 1 long + 2 Shorts (one niche per
-run) and can schedule uploads at the next peak window:
-1. **Review scripts first** — the default checkpoint prevents narration
-   until you explicitly resume with `--resume-reviewed`.
+A run renders 1 long + 2 Shorts (one niche per run) and can schedule
+uploads at the next peak window:
+1. **Optional script review** — `--review-scripts` stops before narration.
+   Resume with `--resume-reviewed`. The shipped config does not require it.
 2. **Peak publish** — if upload is enabled and you pass `--publish-at-peak`,
    each video uploads as private with YouTube's `publishAt` set to its own
    next peak window (see `src/scheduler.py`). Shorts and long-form have
@@ -607,7 +610,9 @@ exaggeration, invented numbers, or misleading framing.
   the peak window when `--publish-at-peak` is on.
 - `--publish-at-peak` uploads as private + `publishAt` (required by
   YouTube for scheduled publishing); it flips public at that time.
-- `src.upload` refuses to upload unless `UPLOAD_ENABLED=true`.
+- `src.upload` refuses to upload unless `UPLOAD_ENABLED=true` AND an
+  `approval.json` with `{"approved": true}` exists for the episode
+  (`<episode dir>/approval.json`, or `data/approval.json` for an auto run).
 - `src.run` defaults to `--dry-run` for uploads; pass `--upload` (and
   optionally `--publish-at-peak`) to actually post.
 - The GitHub workflow runs daily at 12:00 UTC and on manual dispatch,

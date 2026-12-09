@@ -30,6 +30,13 @@
 # ---------------------------------------------------------------------------
 name: Automated Social Crossposter
 
+permissions:
+  contents: read
+
+concurrency:
+  group: crosspost-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
     inputs:

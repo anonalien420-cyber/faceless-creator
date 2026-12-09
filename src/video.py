@@ -287,8 +287,18 @@ def resolve_visuals(raw_entries, min_resolution):
         if not kind:
             kind = "video" if duration and duration > 0 and local.lower().endswith(
                 (".mp4", ".mov", ".webm", ".mkv")) else "image"
-        accepted.append({"path": local, "type": kind,
-                         "width": width, "height": height, "duration": duration})
+        record = {"path": local, "type": kind,
+                  "width": width, "height": height, "duration": duration}
+        if isinstance(entry, dict):
+            for key in ("source_url", "license", "license_url", "attribution",
+                        "title", "provider", "ai_generated", "weight", "fallback"):
+                if entry.get(key) not in (None, ""):
+                    record[key] = entry[key]
+            if not record.get("source_url") and path.startswith("http"):
+                record["source_url"] = path
+        elif path.startswith("http"):
+            record["source_url"] = path
+        accepted.append(record)
     for path, reason in rejected:
         print(f"REJECTED visual (using next best asset instead): {path} — {reason}")
     return accepted, rejected
@@ -305,7 +315,65 @@ def _ass_safe(text):
     return str(text).replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
-def _caption_chunks(words, size=6):
+def tidy_caption_line(text):
+    """Join caption text without a space before punctuation, and drop junk cues.
+
+    Pause dots and a lone question mark are dropped so they are not glued
+    onto the previous word. A comma or period that belongs to a word stays
+    attached ("1967," and "screen.").
+    """
+    parts = []
+    for token in str(text or "").split():
+        if not re.search(r"[A-Za-z0-9]", token):
+            if token in {",", ".", ";", ":"} and parts and parts[-1][-1] not in ",.;:!?":
+                parts[-1] = parts[-1] + token
+            continue
+        parts.append(token)
+    return " ".join(parts)
+
+
+def prepare_caption_words(words):
+    """Drop punctuation-only timing tokens and tidy the ones that remain."""
+    cleaned = []
+    for word in words or []:
+        text = tidy_caption_line(word.get("text"))
+        if not text:
+            continue
+        cleaned.append({**word, "text": text})
+    return cleaned
+
+
+def _srt_time(seconds):
+    seconds = max(0.0, float(seconds))
+    millis = int(round((seconds % 1) * 1000))
+    if millis == 1000:
+        seconds, millis = seconds + 1, 0
+    whole = int(seconds)
+    hours, rem = divmod(whole, 3600)
+    minutes, secs = divmod(rem, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def write_srt(cues, path):
+    """Write a plain SRT next to the ASS captions."""
+    blocks = []
+    index = 1
+    for cue in cues or []:
+        text = tidy_caption_line(cue.get("text"))
+        if not text:
+            continue
+        start = _srt_time(cue.get("start") or 0)
+        end = _srt_time(max(float(cue.get("end") or 0), float(cue.get("start") or 0) + 0.05))
+        blocks.append(f"{index}\n{start} --> {end}\n{text}")
+        index += 1
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n\n".join(blocks))
+        if blocks:
+            fh.write("\n")
+    return path
+
+
+def _caption_chunks(words, size=3):
     """Group timed words into short caption phrases (<= size words),
     breaking on sentence-ending punctuation so a phrase reads naturally."""
     chunks, current = [], []
@@ -340,15 +408,58 @@ def load_timings(audio_path):
     return None
 
 
+def _phrase_words(width, height, phrase_words=None):
+    """Words per caption. Shorts stay in the 2–4 word range; long-form uses 6."""
+    if phrase_words is not None:
+        return max(2, min(4, int(phrase_words))) if height > width else max(1, int(phrase_words))
+    return 3 if height > width else 6
+
+
+def align_narration(audio_path, script_text):
+    """Forced word alignment when the TTS engine did not write timings.
+
+    Uses faster-whisper on CPU when that package is installed. Returns a
+    list of {text, start, end} or None. Kokoro and Edge word timings are
+    preferred and this is never required for a render.
+    """
+    if os.environ.get("DEEP_SCAN_SKIP_ALIGN") == "1":
+        return None
+    if not audio_path or not os.path.exists(audio_path) or not (script_text or "").strip():
+        return None
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        return None
+    try:
+        model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        segments, _info = model.transcribe(
+            audio_path, word_timestamps=True, language="en", vad_filter=False)
+        words = []
+        for segment in segments:
+            for word in (getattr(segment, "words", None) or []):
+                text = (getattr(word, "word", "") or "").strip()
+                start, end = getattr(word, "start", None), getattr(word, "end", None)
+                if text and start is not None and end is not None:
+                    words.append({"text": text, "start": float(start), "end": float(end)})
+        if words:
+            print(f"Captions aligned with faster-whisper ({len(words)} words).")
+        return words or None
+    except Exception as exc:
+        print(f"WARNING: faster-whisper alignment failed ({exc}); "
+              "using even caption timing.", file=sys.stderr)
+        return None
+
+
 def make_ass(script_text, duration, path, width=1080, height=1920, fontsize=72,
-             timings=None, brand=None, safe_zone=0.25, karaoke=True):
+             timings=None, brand=None, safe_zone=0.25, karaoke=True, phrase_words=None):
     """Write the caption .ass file.
 
     With word timings (timings["words"]) and karaoke=True, captions are
     synced to the narration and the ACTIVE word is highlighted in the
     brand accent colour (one event per word, whole phrase on screen).
-    With sentence timings, each cue shows for its real span. With no
-    timings, falls back to evenly-timed 7-word chunks (the old behaviour).
+    Shorts show 2–4 words at a time. With sentence timings, each cue
+    shows for its real span. With no timings, falls back to evenly-timed
+    chunks of the same length.
 
     Captions are kept out of the bottom `safe_zone` fraction of a vertical
     Short (the Shorts UI covers roughly the bottom 25%), so they are never
@@ -382,10 +493,19 @@ def make_ass(script_text, duration, path, width=1080, height=1920, fontsize=72,
               "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     events = []
 
-    words = (timings or {}).get("words") if timings else None
+    words = prepare_caption_words((timings or {}).get("words")) if timings else None
     sentences = (timings or {}).get("sentences") if timings else None
+    if sentences:
+        sentences = [s for s in sentences if tidy_caption_line(s.get("text"))]
+    chunk_words = _phrase_words(width, height, phrase_words)
+    srt_cues = []
     if words and karaoke:
-        for chunk in _caption_chunks(words):
+        for chunk in _caption_chunks(words, size=chunk_words):
+            phrase = tidy_caption_line(" ".join(w["text"] for w in chunk))
+            if not phrase:
+                continue
+            srt_cues.append({"start": float(chunk[0]["start"]),
+                             "end": float(chunk[-1]["end"]), "text": phrase})
             texts = [_ass_safe(w["text"]) for w in chunk]
             for i, w in enumerate(chunk):
                 start = float(w["start"])
@@ -399,28 +519,55 @@ def make_ass(script_text, duration, path, width=1080, height=1920, fontsize=72,
         cues = words or sentences
         # Sentence cues (or word timings with karaoke off): one event per
         # cue/phrase spanning its real time, no per-word highlight.
-        groups = _caption_chunks(cues) if words else [[c] for c in cues]
+        # Shorts still cap the phrase at 2–4 words, splitting a sentence
+        # evenly across its own start/end when the engine had no words.
+        if not words and height > width:
+            expanded = []
+            for cue in sentences or []:
+                tokens = (cue.get("text") or "").split() or [""]
+                span = max(0.05, float(cue["end"]) - float(cue["start"]))
+                step = span / len(tokens)
+                for index, token in enumerate(tokens):
+                    expanded.append({
+                        "text": token,
+                        "start": float(cue["start"]) + index * step,
+                        "end": float(cue["start"]) + (index + 1) * step,
+                    })
+            groups = _caption_chunks(expanded, size=chunk_words)
+        else:
+            groups = _caption_chunks(cues, size=chunk_words) if words else [[c] for c in cues]
         for group in groups:
             start = float(group[0]["start"])
             end = float(group[-1]["end"])
-            text = _ass_safe(" ".join(g["text"] for g in group))
-            events.append(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},Default,,0,0,0,,{text}")
+            text = tidy_caption_line(" ".join(g["text"] for g in group))
+            if not text:
+                continue
+            srt_cues.append({"start": start, "end": end, "text": text})
+            events.append(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},Default,,0,0,0,,{_ass_safe(text)}")
     else:
-        # No timings: evenly-timed 7-word chunks (legacy fallback).
+        # No timings: evenly-timed chunks. Shorts stay at 2–4 words.
         chunks, chunk = [], []
+        limit = chunk_words if height > width else 7
         for word in script_text.split():
             chunk.append(word)
-            if len(chunk) >= 7:
+            if len(chunk) >= limit:
                 chunks.append(" ".join(chunk))
                 chunk = []
         if chunk:
             chunks.append(" ".join(chunk))
         per = duration / max(len(chunks), 1)
         for i, text in enumerate(chunks):
-            events.append(f"Dialogue: 0,{_ass_time(i * per)},{_ass_time((i + 1) * per)},"
+            text = tidy_caption_line(text)
+            if not text:
+                continue
+            start, end = i * per, (i + 1) * per
+            srt_cues.append({"start": start, "end": end, "text": text})
+            events.append(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},"
                           f"Default,,0,0,0,,{_ass_safe(text)}")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(header + events))
+    srt_path = path[:-4] + ".srt" if path.endswith(".ass") else path + ".srt"
+    write_srt(srt_cues, srt_path)
     return path
 
 
@@ -679,6 +826,235 @@ def _extract_cover_frame(output, at=0.5):
     return None
 
 
+def _run_ffmpeg(cmd):
+    """Run ffmpeg and raise SystemExit with the stderr tail on failure."""
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    code = result.returncode
+    if isinstance(code, int) and code != 0:
+        stderr = result.stderr if isinstance(result.stderr, str) else ""
+        stdout = result.stdout if isinstance(result.stdout, str) else ""
+        tail = (stderr or stdout)[-800:]
+        raise SystemExit(f"ffmpeg failed ({code}): {tail}")
+    return result
+
+
+def _progress_bar_filter(drawtext_dir, width, height, duration, color, font):
+    """A growing bar whose position uses drawtext time, not drawbox thickness.
+
+    drawbox's `t` is the border thickness. On ffmpeg 7.1 a width expression
+    `w='W*t/dur'` is rejected as an out-of-range size. drawtext's `t` is
+    seconds on ffmpeg 6 and 7, so a block of glyphs slides in from the left.
+    """
+    bar = "█" * max(8, int(width) // 14)
+    path = _drawtext_path(_write_drawtext_file(drawtext_dir, "progress", bar))
+    dur = max(float(duration), 0.01)
+    return (
+        f"drawtext=textfile={path}:expansion=none:font={font}:fontsize=22:"
+        f"fontcolor={color}:x='-text_w+w*t/{dur:.3f}':y={int(height) - 36}"
+    )
+
+
+def _text_card_image(text, dest, width=1920, height=1080):
+    """A plain title card for asset_type text_card. Original, not a download."""
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        image = Image.new("RGB", (width, height), (15, 23, 42))
+        draw = ImageDraw.Draw(image)
+        try:
+            font = ImageFont.truetype("DejaVuSans-Bold.ttf", 64)
+        except OSError:
+            font = ImageFont.load_default()
+        words = (text or " ").split()
+        lines, current = [], ""
+        for word in words:
+            trial = f"{current} {word}".strip()
+            if len(trial) > 28 and current:
+                lines.append(current)
+                current = word
+            else:
+                current = trial
+        if current:
+            lines.append(current)
+        lines = lines[:8]
+        y = height // 2 - 40 * len(lines)
+        for line in lines:
+            draw.text((80, y), line, font=font, fill="white")
+            y += 80
+        image.save(dest)
+    except Exception:
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c=0x0f172a:s={width}x{height}",
+             "-frames:v", "1", dest],
+            capture_output=True, check=False)
+    return dest
+
+
+def resolve_episode_scenes(script, min_resolution=1080):
+    """One visual per creative scene, from that scene's own asset.
+
+    source_url / asset_file_url are downloaded. text_card scenes are drawn.
+    A scene with no usable file falls back to a keyword search on
+    visual_query, and that fallback is logged. Returns [] when this is not
+    an episode scene list.
+    """
+    scenes = [s for s in (script.get("scenes") or []) if isinstance(s, dict)]
+    if not script.get("episode_id") or not scenes:
+        return []
+    try:
+        from src.archival import fetch_archival_stills
+    except ImportError:
+        from archival import fetch_archival_stills
+    planned = []
+    for index, scene in enumerate(scenes, start=1):
+        weight = max(1, len((scene.get("narration") or "").split()))
+        url = (scene.get("asset_file_url") or scene.get("source_url") or "").strip()
+        kind = (scene.get("asset_type") or "").strip()
+        visual = None
+        if kind == "text_card":
+            dest = os.path.join("data", "stock", f"text-card-{script.get('episode_id','ep')}-{index}.png")
+            _text_card_image(scene.get("narration") or scene.get("visual_query") or " ", dest)
+            visual = {
+                "path": dest, "file": dest, "type": "image",
+                "title": scene.get("visual_query") or f"Text card {index}",
+                "source_url": "", "license": "original text card",
+                "provider": "text_card", "weight": weight,
+            }
+        elif url:
+            try:
+                local = download_file(url) if url.startswith("http") else url
+                if not os.path.exists(local):
+                    raise FileNotFoundError(local)
+                visual = {
+                    "path": local, "file": local,
+                    "type": "video" if local.lower().endswith((".mp4", ".mov", ".webm", ".mkv")) else "image",
+                    "title": scene.get("visual_query") or f"Scene {index}",
+                    "source_url": url if url.startswith("http") else "",
+                    "license": scene.get("license") or "",
+                    "provider": kind or "scene",
+                    "weight": weight,
+                }
+            except Exception as exc:
+                print(f"WARNING: scene {index} asset failed ({exc}). "
+                      f"Keyword fallback for {scene.get('visual_query')!r}.",
+                      file=sys.stderr)
+        if visual is None:
+            query = (scene.get("visual_query") or "").strip()
+            print(f"WARNING: scene {index} has no usable asset"
+                  + (f" ({kind})" if kind else "")
+                  + f"; keyword fallback {query!r}.",
+                  file=sys.stderr)
+            if query and os.environ.get("DEEP_SCAN_SKIP_ARCHIVAL") != "1":
+                try:
+                    stills = fetch_archival_stills([query], limit=1, min_resolution=min_resolution)
+                except Exception as exc:
+                    print(f"WARNING: scene {index} fallback search failed ({exc}).",
+                          file=sys.stderr)
+                    stills = []
+                if stills:
+                    visual = dict(stills[0])
+                    visual["weight"] = weight
+                    visual["fallback"] = True
+        if visual is None:
+            dest = os.path.join(
+                "data", "stock",
+                f"text-card-{script.get('episode_id', 'ep')}-{index}-fallback.png")
+            _text_card_image(scene.get("visual_query") or scene.get("narration") or " ", dest)
+            print(f"WARNING: scene {index} keyword fallback found nothing; "
+                  f"using a text card.", file=sys.stderr)
+            visual = {
+                "path": dest, "file": dest, "type": "image",
+                "title": scene.get("visual_query") or f"Text card {index}",
+                "source_url": "", "license": "original text card",
+                "provider": "text_card", "weight": weight, "fallback": True,
+            }
+        planned.append(visual)
+    return planned
+
+
+def _ai_chip_enable(script, duration):
+    """ffmpeg enable expression covering only AI-generated scenes, or None."""
+    scenes = [s for s in (script.get("scenes") or []) if isinstance(s, dict)]
+    if not scenes or duration <= 0:
+        return None
+    weights = [max(1, len((s.get("narration") or "").split())) for s in scenes]
+    total = sum(weights) or 1
+    elapsed = 0.0
+    parts = []
+    for scene, weight in zip(scenes, weights, strict=True):
+        start = elapsed
+        end = elapsed + duration * weight / total
+        elapsed = end
+        if scene.get("ai_generated") or scene.get("asset_type") in {"ai_image", "ai_video"}:
+            parts.append(f"between(t,{start:.2f},{end:.2f})")
+    if not parts:
+        return None
+    return "+".join(parts)
+
+
+def queries_for_script(script):
+    """Visual search queries: scene queries, else section keywords, else topic."""
+    queries = []
+    for scene in script.get("scenes") or []:
+        if not isinstance(scene, dict):
+            continue
+        query = (scene.get("visual_query") or "").strip()
+        if query and query not in queries:
+            queries.append(query)
+    if queries:
+        return queries
+    found = [item for item in section_keywords(script) if item]
+    if found:
+        return found
+    topic = (script.get("topic") or "").strip()
+    return [topic] if topic else []
+
+
+def _persist_credits(output, accepted, script):
+    """Write per-video and run-level credits (source URL + license)."""
+    try:
+        from src.credits import add_assets, mark_synthetic
+    except ImportError:
+        from credits import add_assets, mark_synthetic
+    assets = []
+    for vis in accepted or []:
+        assets.append({
+            "title": vis.get("title") or os.path.basename(vis.get("path", "") or "visual"),
+            "file": vis.get("path", ""),
+            "source_url": vis.get("source_url") or "",
+            "license": vis.get("license") or "",
+            "license_url": vis.get("license_url") or "",
+            "attribution": vis.get("attribution") or "",
+            "provider": vis.get("provider") or "",
+            "video": output,
+            "kind": vis.get("type") or "visual",
+        })
+    synthetic = bool(script.get("contains_synthetic") or script.get("ai_generated")
+                     or any(isinstance(s, dict) and s.get("ai_generated")
+                            for s in (script.get("scenes") or [])))
+    if not assets:
+        assets.append({
+            "title": "Animated gradient fallback",
+            "source_url": "",
+            "license": "original — no third-party asset",
+            "attribution": "The Deep Scan pipeline",
+            "provider": "generated",
+            "video": output,
+            "kind": "gradient",
+        })
+    add_assets(assets)
+    if synthetic:
+        mark_synthetic(output)
+    sidecar = output + ".credits.json"
+    try:
+        with open(sidecar, "w", encoding="utf-8") as fh:
+            json.dump({"video": output, "contains_synthetic": synthetic, "assets": assets},
+                      fh, indent=2)
+            fh.write("\n")
+    except OSError as exc:
+        print(f"WARNING: could not write {sidecar} ({exc})", file=sys.stderr)
+
+
 def build_video(script, audio_path, output, visuals=None, duration=None,
                 bitrate="10M", min_resolution=1080, width=1080, height=1920,
                 end_card_text="Subscribe for the next one", brand=None,
@@ -721,21 +1097,37 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     # tests) never overflow horizontally; full 1080p/1920p keeps 72/54.
     caption_fontsize = max(14, int(fontsize * min(1.0, width / 1080.0)))
     timings = load_timings(audio_path)
+    if not (timings and timings.get("words")):
+        aligned = align_narration(audio_path, script.get("text", ""))
+        if aligned:
+            timings = {"words": aligned, "aligned_by": "faster-whisper"}
+            try:
+                with open(audio_path + ".timings.json", "w", encoding="utf-8") as fh:
+                    json.dump(timings, fh)
+            except OSError:
+                pass
     make_ass(script["text"], duration, ass_path, width=width, height=height,
              fontsize=caption_fontsize, timings=timings, brand=brand,
              safe_zone=safe_zone, karaoke=karaoke)
-    title = script["topic"].title()[:60]
+    title_text = (script.get("title") or script.get("topic") or "Untitled").strip()
     hook_line = (script.get("hook", "") or "").split(". ")[0][:80]
     hook_fontsize = max(28, fontsize - 18)
     # Dynamic overlay text is read from files, never embedded in the
     # filtergraph (apostrophes in prompts broke the render, rc=234).
     drawtext_dir = tempfile.mkdtemp(prefix="deep_scan_drawtext_")
-    title = _drawtext_path(_write_drawtext_file(drawtext_dir, "title", title))
+    fitted_title, title_size = _fit_hook_text(title_text, width, fontsize)
+    title = _drawtext_path(_write_drawtext_file(drawtext_dir, "title", fitted_title or title_text))
     if hook_line:
         hook_text, hook_fontsize = _fit_hook_text(
             hook_line, width, hook_fontsize)
         hook_line = _drawtext_path(
             _write_drawtext_file(drawtext_dir, "hook", hook_text))
+    scene_timed = False
+    if script.get("episode_id") and script.get("scenes"):
+        planned = resolve_episode_scenes(script, min_resolution)
+        if planned:
+            visuals = planned
+            scene_timed = True
     accepted, _rejected = resolve_visuals(visuals or [], min_resolution)
     # Pattern-interrupt interval: 25s longs, 10s Shorts.
     interrupt = 25.0 if width > height else 10.0
@@ -746,10 +1138,10 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     # Brand accent drives the progress bar + title underline so every
     # video reads as one channel.
     overlay = [
-        f"drawbox=x=0:y={height - 50}:w='{width}*t/{duration:.2f}':h=12:color={baccent}@0.9:t=fill",
-        f"drawbox=x=(w-{min(width - 120, 720)})/2:y={200 + fontsize + 8}:"
+        _progress_bar_filter(drawtext_dir, width, height, duration, baccent, bfont),
+        f"drawbox=x=(w-{min(width - 120, 720)})/2:y={200 + title_size + 8}:"
         f"w={min(width - 120, 720)}:h=6:color={baccent}@0.95:t=fill:enable='lt(t,3)'",
-        f"drawtext=textfile={title}:expansion=none:font={bfont}:fontsize={fontsize}:fontcolor={btext}:"
+        f"drawtext=textfile={title}:expansion=none:font={bfont}:fontsize={title_size}:fontcolor={btext}:"
         f"borderw=3:bordercolor={boutline}:x=(w-text_w)/2:y=200:enable='lt(t,3)'",
         f"ass={ass_path}",
     ]
@@ -758,8 +1150,17 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
             f"drawtext=textfile={hook_line}:expansion=none:font={bfont}:fontsize={hook_fontsize}:"
             f"fontcolor={btext}:borderw=2:bordercolor={boutline}:x=(w-text_w)/2:"
             f"y={200 + fontsize + 20}:enable='lt(t,5)'")
+    chip_enable = _ai_chip_enable(script, duration)
+    if chip_enable:
+        chip = _drawtext_path(_write_drawtext_file(drawtext_dir, "ai_chip", "AI ILLUSTRATION"))
+        overlay.append(
+            f"drawtext=textfile={chip}:expansion=none:font={bfont}:"
+            f"fontsize={max(16, fontsize // 4)}:fontcolor={btext}:borderw=2:"
+            f"bordercolor={boutline}:x=36:y=36:enable='{chip_enable}'")
     prompts = ["The key part:", "Here's why it works:", "Don't miss this:", "Quick check:"]
-    for k in range(1, chunk_count):
+    if script.get("episode_id"):
+        prompts = []
+    for k in range(1, chunk_count if prompts else 1):
         t = k * chunk
         prompt = _drawtext_path(_write_drawtext_file(
             drawtext_dir, f"prompt_{k}", prompts[(k - 1) % len(prompts)]))
@@ -811,29 +1212,35 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
                    "-b:v", bitrate, "-maxrate", "12M", "-bufsize", "20M",
                    "-c:a", "aac", "-shortest", output]
         try:
-            subprocess.run(cmd, check=True)
+            _run_ffmpeg(cmd)
         finally:
             shutil.rmtree(drawtext_dir, ignore_errors=True)
         _finish_render(output, duration, width, height, loop_ending, cover_frame)
+        _persist_credits(output, [], script)
         print(f"Video -> {output} ({duration:.1f}s, {width}x{height}, gradient fallback)")
         return output
 
     # Build one filtered stream per pattern-interrupt chunk, then
     # crossfade them. Visuals cycle so a short list still re-cuts at
     # every interrupt; zoom alternates in/out as a zoom punch.
-    n = chunk_count
-    seg = chunk
-    # Each xfade overlaps FADE seconds, so a chain of n segments of length
-    # `seg` would end (n-1)*FADE seconds EARLY and -shortest would chop the
-    # narration's ending. Give every segment FADE seconds of extra tail and
-    # place transition i at offset i*seg - FADE: the chain then totals
-    # exactly n*seg == duration, so audio and video stay in sync.
-    seg_len = seg + FADE if n > 1 else duration
+    if scene_timed and accepted:
+        weights = [max(1, int(v.get("weight") or 1)) for v in accepted]
+        total_w = sum(weights) or 1
+        spans = [duration * w / total_w for w in weights]
+        n = len(accepted)
+    else:
+        n = chunk_count
+        spans = [chunk] * n
+    # Each xfade overlaps FADE seconds, so a chain of n segments would end
+    # (n-1)*FADE seconds EARLY. Give every segment FADE seconds of extra
+    # tail and start transition i at the cumulative end of the previous
+    # spans, minus FADE. Equal spans match the old i*seg-FADE offsets.
     inputs = []
     filters = []
     # One ffmpeg input per chunk (same file may be listed several times).
     for i in range(n):
         vis = accepted[i % len(accepted)]
+        seg_len = spans[i] + (FADE if n > 1 else 0)
         if vis["type"] == "image":
             inputs += ["-loop", "1", "-i", vis["path"]]
             zoom = ("min(zoom+0.0008,1.3)" if i % 2 == 0
@@ -872,8 +1279,10 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
         # the rest are clean dissolves/wipes. transitions="fade" keeps the
         # classic all-crossfade look.
         varied = ["fade", "dissolve", "smoothleft", "zoomin", "circleopen"]
+        elapsed = 0.0
         for i in range(1, n):
-            offset = i * seg - FADE
+            elapsed += spans[i - 1]
+            offset = max(0.0, elapsed - FADE)
             kind = varied[(i - 1) % len(varied)] if transitions == "varied" else "fade"
             filters.append(f"{current}[v{i}]xfade=transition={kind}:duration={FADE}:offset={offset:.2f}[x{i}]")
             current = f"[x{i}]"
@@ -891,10 +1300,11 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
             "-b:v", bitrate, "-maxrate", "12M", "-bufsize", "20M",
             "-c:a", "aac", "-shortest", output])
     try:
-        subprocess.run(cmd, check=True)
+        _run_ffmpeg(cmd)
     finally:
         shutil.rmtree(drawtext_dir, ignore_errors=True)
     _finish_render(output, duration, width, height, loop_ending, cover_frame, bitrate)
+    _persist_credits(output, accepted, script)
     kinds = ",".join(v["type"] for v in accepted)
     print(f"Video -> {output} ({duration:.1f}s, {width}x{height}, "
           f"{len(accepted)} visual(s) in {n} chunk(s): {kinds}, {bitrate})")
@@ -967,11 +1377,32 @@ def main(argv=None):
         output = os.path.join(args.outdir, f"{script['rank']:02d}-{slug}.mp4")
         # Scene-matched B-roll: per-section stock (needs a key), ordered to
         # follow the script's scenes; falls back to the shared pool.
-        visuals = base_visuals
-        if args.fetch_stock and config.get("scene_broll", True):
+        visuals = list(base_visuals)
+        # Episode scenes bring their own files. A keyword search is only the
+        # per-scene fallback inside resolve_episode_scenes.
+        episode_scenes = bool(script.get("episode_id") and script.get("scenes"))
+        # Keyless archival stills first (Wikimedia / Internet Archive / LoC).
+        # Pexels clips are appended only when an API key is set.
+        if not episode_scenes and os.environ.get("DEEP_SCAN_SKIP_ARCHIVAL") != "1":
+            try:
+                from src.archival import fetch_archival_stills
+            except ImportError:
+                from archival import fetch_archival_stills
+            queries = queries_for_script(script)
+            if queries:
+                try:
+                    stills = fetch_archival_stills(
+                        queries, min_resolution=min_resolution)
+                except Exception as exc:
+                    print(f"WARNING: archival fetch failed ({exc})", file=sys.stderr)
+                    stills = []
+                if stills:
+                    visuals = stills + visuals
+        if (args.fetch_stock or os.environ.get("PEXELS_API_KEY")
+                or os.environ.get("PIXABAY_API_KEY")) and config.get("scene_broll", True):
             scene = fetch_scene_stock(config, script)
             if scene:
-                visuals = scene + base_visuals
+                visuals = visuals + scene
         # Cache: skip re-render when script + audio + visuals are unchanged.
         key = cache.make_key(script.get("text", ""), audio, tuple(visuals or []),
                              width, height, bitrate, transitions,

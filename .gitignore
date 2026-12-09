@@ -57,5 +57,7 @@ data/api_usage.json
 data/backups/
 data/engagement_drafts.json
 data/engagement_drafts.md
+data/credits.json
+data/credits.md
 data/videos*/*.cover.jpg
 *.cover.jpg

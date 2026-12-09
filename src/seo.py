@@ -219,6 +219,15 @@ def build_entry(script, config, fmt, series_name="", episode=None, thumbnails=No
         pinned_comment = (
             f"Quick question: which small win from this video are you picking "
             f"first for {topic}? Reply below — I read every comment.")
+        sources = normalize_sources(script.get("sources"))
+        if sources:
+            description_parts.append(format_sources_section(sources))
+    if script.get("contains_synthetic"):
+        try:
+            from src.credits import SYNTHETIC_DISCLOSURE
+        except ImportError:
+            from credits import SYNTHETIC_DISCLOSURE
+        description_parts.append(script.get("ai_disclosure") or SYNTHETIC_DISCLOSURE)
     return {
         "format": fmt,
         "topic": topic,
