@@ -195,6 +195,22 @@ class Project:
         self.event("stage_started", {"stage": stage, "agent": agent,
                                      "attempt": record["attempts"]})
 
+    def reset_stage(self, stage: str, reason: str = "") -> None:
+        """Re-arm a finished stage for a revision/rework task.
+
+        Deliberately explicit and RECORDED: an agent never silently rewrites
+        another agent's work, so a reset always leaves an event behind and
+        clears that stage's blockers only.
+        """
+        record = self.stage(stage)
+        previous = record.get("status")
+        record.update({"status": "pending", "summary": "", "errors": [],
+                       "rerun_reason": reason, "finished_at": ""})
+        self.clear_blockers(stage)
+        self.event("stage_reset", {"stage": stage, "from": previous,
+                                   "reason": reason})
+        self.save()
+
     def finish_stage(self, stage: str, status: str, summary: str = "",
                      errors: list | None = None) -> None:
         if status not in STAGE_STATUSES:

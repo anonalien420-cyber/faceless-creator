@@ -64,6 +64,15 @@ STAGE_LABELS: dict[str, str] = {
 # Terminal outcomes a task may report.
 RESULT_STATUSES = ("success", "needs_human", "failed", "skipped")
 
+# Lifecycle a tracked task moves through (persisted in the task store).
+TASK_STATUSES = ("queued", "assigned", "in_progress", "blocked",
+                 "completed", "failed", "cancelled")
+PRIORITIES = ("low", "normal", "high", "urgent")
+# What a completed task can ask for next. `revision` and `rework` are the two
+# collaboration edges the brief calls out (Creative Director asks for a script
+# revision; QC returns a failed production task).
+HANDOFF_OUTCOMES = ("accepted", "revision", "rework")
+
 # Human approval decisions for a disputed/uncertain claim.
 APPROVAL_DECISIONS = ("approved", "rejected", "needs_more_evidence")
 
@@ -90,27 +99,69 @@ def _require_keys(data: Any, keys: tuple[str, ...], what: str) -> None:
 
 # ------------------------------------------------------------------ task
 def make_task(stage: str, agent: str, project_id: str, *, payload: dict | None = None,
-              attempt: int = 1) -> dict:
-    """A unit of work assigned by the orchestrator to one agent."""
+              attempt: int = 1, sender: str = "master_orchestrator",
+              instructions: str = "", required_input: list | None = None,
+              expected_output: str = "", priority: str = "normal",
+              status: str = "assigned", depends_on: list | None = None) -> dict:
+    """A structured task message from one agent to another.
+
+    Every field the collaboration contract requires is present: task id,
+    sender, recipient (`agent`), project id, instructions, required input,
+    expected output format, priority, status and (once finished) the result.
+    """
     if stage not in STAGES:
         raise ContractError(f"unknown stage {stage!r}; expected one of {STAGES}")
+    if not agent:
+        raise ContractError("a task needs a receiving agent")
+    if priority not in PRIORITIES:
+        raise ContractError(f"priority {priority!r} not in {PRIORITIES}")
+    if status not in TASK_STATUSES:
+        raise ContractError(f"task status {status!r} not in {TASK_STATUSES}")
+    payload = dict(payload or {})
+    if required_input is None:
+        required_input = sorted(payload)
     return {
         "id": new_id("task"),
+        "kind": "task",
         "stage": stage,
-        "agent": agent,
+        "sender": sender,
+        "agent": agent,            # the receiving agent
+        "recipient": agent,
         "project_id": project_id,
+        "instructions": str(instructions),
+        "required_input": list(required_input),
+        "expected_output": str(expected_output),
+        "priority": priority,
+        "status": status,
+        "result": None,
+        "depends_on": list(depends_on or []),
         "attempt": int(attempt),
         "created_at": utc_now(),
-        "payload": dict(payload or {}),
+        "payload": payload,
     }
 
 
+REQUIRED_TASK_FIELDS = ("id", "stage", "sender", "agent", "project_id",
+                        "instructions", "required_input", "expected_output",
+                        "priority", "status")
+
+
 def validate_task(task: Any) -> dict:
-    _require_keys(task, ("id", "stage", "agent", "project_id", "attempt"), "task")
+    _require_keys(task, REQUIRED_TASK_FIELDS, "task")
     if task["stage"] not in STAGES:
         raise ContractError(f"task stage {task['stage']!r} is not a known stage")
     if not isinstance(task.get("payload"), dict):
         raise ContractError("task.payload must be a dict (structured handoff input)")
+    if task["priority"] not in PRIORITIES:
+        raise ContractError(f"task priority {task['priority']!r} not in {PRIORITIES}")
+    if task["status"] not in TASK_STATUSES:
+        raise ContractError(f"task status {task['status']!r} not in {TASK_STATUSES}")
+    if not isinstance(task.get("required_input"), list):
+        raise ContractError("task.required_input must be a list")
+    if not isinstance(task.get("depends_on", []), list):
+        raise ContractError("task.depends_on must be a list of task ids")
+    if task["sender"] == task["agent"]:
+        raise ContractError("a task cannot be addressed to its own sender")
     return task
 
 

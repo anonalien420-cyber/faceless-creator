@@ -29,7 +29,7 @@ except ImportError:  # pragma: no cover - Windows fallback
 _LOCK = threading.Lock()
 
 MESSAGE_KINDS = ("task", "result", "error", "progress", "status",
-                 "approval", "decision", "note")
+                 "approval", "decision", "note", "handoff", "feedback")
 
 
 def _now() -> str:

@@ -10,10 +10,12 @@ system is usable with no browser and no extra dependency.
 
 from __future__ import annotations
 
+from src.orchestrator import departments
 from src.orchestrator.agents.base import agent_label
 from src.orchestrator.contracts import STAGES
 from src.orchestrator.project import ROOT, list_projects
 from src.orchestrator.stages import STAGE_SPECS
+from src.orchestrator.tasks import TaskStore
 
 
 def _agent_rows(project) -> list[dict]:
@@ -61,6 +63,83 @@ def _agent_rows(project) -> list[dict]:
     return rows
 
 
+def _department_rows(project) -> list[dict]:
+    """Five departments with their staffed agents and live availability."""
+    store = TaskStore(project.dir)
+    staffed = departments.roster()
+    availability = store.availability([row["name"] for row in staffed
+                                       if row["registered"]])
+    rows = []
+    for key, dept in departments.DEPARTMENTS.items():
+        members = []
+        for member in staffed:
+            if member["department"] != key:
+                continue
+            stage_rows = [t for t in store.all() if t.get("agent") == member["name"]]
+            members.append({
+                "name": member["name"], "label": member["label"],
+                "lead": member["lead"], "registered": member["registered"],
+                "reports_to": member["reports_to"],
+                "availability": availability.get(member["name"], {}),
+                "tasks": len(stage_rows),
+                "completed": len([t for t in stage_rows
+                                  if t.get("status") == "completed"]),
+                "failed": len([t for t in stage_rows
+                               if t.get("status") == "failed"]),
+            })
+        rows.append({"id": key, "label": dept["label"],
+                     "purpose": dept["purpose"], "lead": dept["lead"],
+                     "members": members})
+    return rows
+
+
+def _communication_history(project, limit: int = 40) -> list[dict]:
+    """The agent message log, newest last, with sender and recipient."""
+    out = []
+    for message in project.bus.recent(limit=limit):
+        payload = message.get("payload") or {}
+        task = payload.get("task") if isinstance(payload.get("task"), dict) else {}
+        out.append({
+            "at": message.get("at") or message.get("at_utc") or "",
+            "kind": message.get("kind", ""),
+            "sender": message.get("agent", "orchestrator"),
+            "recipient": (task.get("recipient") or payload.get("to")
+                          or task.get("agent") or ""),
+            "stage": message.get("stage", ""),
+            "task_id": task.get("id") or payload.get("task_id", ""),
+            "summary": (payload.get("summary") or payload.get("reason")
+                        or payload.get("instructions") or payload.get("note")
+                        or payload.get("event") or ""),
+        })
+    return out
+
+
+def _task_view(project) -> dict:
+    """Persistent task tracking: history, dependencies, load, failures."""
+    store = TaskStore(project.dir)
+    agents = sorted({t.get("agent", "") for t in store.all() if t.get("agent")})
+    tasks = [{k: t.get(k) for k in ("id", "stage", "sender", "agent",
+                                    "instructions", "expected_output",
+                                    "priority", "status", "depends_on",
+                                    "output_valid", "created_at",
+                                    "updated_at")}
+             for t in store.all()]
+    return {
+        "summary": store.summary(),
+        "tasks": tasks,
+        "dependencies": store.dependencies(),
+        "availability": store.availability(agents),
+        "blocked": [{"id": t["id"], "stage": t.get("stage", ""),
+                     "agent": t.get("agent", ""),
+                     "depends_on": t.get("depends_on") or []}
+                    for t in store.blocked_tasks()],
+        "failed": [{"id": t["id"], "stage": t.get("stage", ""),
+                    "agent": t.get("agent", ""),
+                    "summary": (t.get("result") or {}).get("summary", "")}
+                   for t in store.failed()],
+    }
+
+
 def _ledger_view(project) -> dict:
     ledger = project.ledger()
     stats = ledger.stats()
@@ -82,6 +161,11 @@ def build_state(project, *, all_projects: list | None = None,
     state.update({
         "simulated": bool(context.get("simulated")) or _is_simulated(project),
         "agents": _agent_rows(project),
+        "departments": _department_rows(project),
+        "task_store": _task_view(project),
+        "messages": _communication_history(project),
+        "unassigned_agents": departments.unassigned_agents(),
+        "human_approvals": _human_approvals(project),
         "ledger": {k: v for k, v in _ledger_view(project).items()
                    if k != "markdown"},
         "ledger_markdown": _ledger_view(project)["markdown"],
@@ -126,6 +210,24 @@ def build_state(project, *, all_projects: list | None = None,
     return state
 
 
+def _human_approvals(project) -> list[dict]:
+    """Everything currently waiting on a person, in one list."""
+    waiting = []
+    for blocker in project.state.get("blockers") or []:
+        waiting.append({"kind": "blocker", "stage": blocker.get("stage", ""),
+                        "reason": blocker.get("reason", "")})
+    for claim in project.ledger().open_gates():
+        waiting.append({"kind": "claim", "stage": "evidence",
+                        "reason": f"{claim['id']} [{claim['tier']}] "
+                                  f"{claim['text'][:90]}"})
+    selection = project.state.get("selection") or {}
+    if (selection.get("mode") == "auto" and selection.get("topic")
+            and not selection.get("confirmed")):
+        waiting.append({"kind": "topic", "stage": "trend_scout",
+                        "reason": f"confirm topic {selection.get('topic')!r}"})
+    return waiting
+
+
 def _is_simulated(project) -> bool:
     try:
         return bool(project.context().get("simulated"))
@@ -152,6 +254,36 @@ def render_text(project, width: int = 78) -> str:
     for agent in state["agents"]:
         out.append(f"  {agent['label']:<32} {agent['status']:<8} "
                    f"{agent['last_summary'][:30]}")
+    out += ["", "DEPARTMENTS"]
+    for dept in state["departments"]:
+        staff = ", ".join(f"{m['label']}"
+                          + ("" if m["registered"] else " (unregistered)")
+                          for m in dept["members"]) or "—"
+        out.append(f"  {dept['label']:<31} {staff[:44]}")
+    if state["unassigned_agents"]:
+        out.append("  unassigned: " + ", ".join(state["unassigned_agents"]))
+    task_store = state["task_store"]["summary"]
+    out += ["", "TASKS",
+            f"  total={task_store['total']} active={task_store['active']}"
+            f" completed={task_store['completed']} failed={task_store['failed']}"
+            f" awaiting_dependency={task_store['awaiting_dependency']}"]
+    for task in state["task_store"]["tasks"][-6:]:
+        out.append(f"  {task['stage']:<14} {task['status']:<10} "
+                   f"{task['sender'][:16]} -> {task['agent'][:18]:<18} "
+                   f"{task['priority']}")
+    if state["task_store"]["failed"]:
+        out += ["", "RETURNED / FAILED TASKS"]
+        for row in state["task_store"]["failed"][-4:]:
+            out.append(f"  ✗ {row['stage']}: {row['summary'][:50]}")
+    if state["messages"]:
+        out += ["", "COLLABORATION (recent)"]
+        for msg in state["messages"][-6:]:
+            out.append(f"  {msg['kind']:<9} {msg['sender'][:16]:<16} -> "
+                       f"{msg['recipient'][:18]:<18} {msg['summary'][:24]}")
+    if state["human_approvals"]:
+        out += ["", "HUMAN APPROVAL REQUIRED"]
+        for item in state["human_approvals"]:
+            out.append(f"  ! {item['stage']}: {item['reason'][:52]}")
     ledger = state["ledger"]
     out += ["", "EVIDENCE",
             f"  claims={ledger.get('total', 0)} KNOWN={ledger.get('by_tier', {}).get('KNOWN', 0)}"

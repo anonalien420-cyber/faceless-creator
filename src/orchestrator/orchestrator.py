@@ -31,6 +31,7 @@ from src.orchestrator.agents import build_agents
 from src.orchestrator.contracts import ContractError, make_task, utc_now, validate_result
 from src.orchestrator.project import Project
 from src.orchestrator.stages import STAGE_SPECS
+from src.orchestrator.tasks import TaskStore
 
 CONTROL_FILE = "control.json"
 MAX_ATTEMPTS = 3
@@ -288,8 +289,21 @@ class MasterOrchestrator:
         while attempt < MAX_ATTEMPTS:
             attempt += 1
             self._checkpoint()
-            task = make_task(stage, agent_name, self.project.id, payload=payload,
-                            attempt=attempt)
+            # A revision/rework task queued by another agent is ADOPTED here
+            # instead of creating a duplicate: that is how the Creative
+            # Director's notes reach the writer without overwriting anything.
+            adopted = self._adopt_queued(stage, attempt)
+            if adopted is not None:
+                task = adopted
+            else:
+                task = make_task(
+                    stage, agent_name, self.project.id, payload=payload,
+                    attempt=attempt,
+                    instructions=self._instructions_for(stage),
+                    expected_output=self._expected_output_for(stage),
+                    priority=self._priority_for(stage),
+                    depends_on=self._dependencies_for(stage))
+                task = self._track(task)
             self.project.start_stage(stage, agent_name)
             self.project.save()
             self.project.bus.task(agent="orchestrator", stage=stage,
@@ -312,6 +326,7 @@ class MasterOrchestrator:
                                              "outputs": _summarize(result.get("outputs") or {}),
                                              "errors": result.get("errors", [])})
             if result["status"] == "success":
+                self._settle(task, result, valid=True)
                 self._absorb(stage, result)
                 self.project.finish_stage(stage, "done",
                                           summary=result.get("summary", ""))
@@ -319,11 +334,15 @@ class MasterOrchestrator:
                 self.project.save()
                 return "done"
             if result["status"] == "skipped":
+                self._settle(task, result, valid=True)
                 self.project.finish_stage(stage, "skipped",
                                           summary=result.get("summary", ""))
                 self.project.save()
                 return "skipped"
             if result["status"] == "needs_human":
+                # The output was produced but is NOT valid until a human says
+                # so; the task is recorded as blocked, never as completed.
+                self._settle(task, result, valid=False, blocked=True)
                 self._absorb_errors(stage, result)
                 self.project.finish_stage(stage, "needs_human",
                                           summary=result.get("summary", ""),
@@ -338,12 +357,14 @@ class MasterOrchestrator:
             # failed: retry only recoverable errors.
             recoverable = any(e.get("recoverable") for e in result.get("errors", []))
             if recoverable and attempt < MAX_ATTEMPTS:
+                self._settle(task, result, valid=False, retrying=True)
                 self.project.state["retries"] = int(self.project.state.get("retries", 0)) + 1
                 self.project.bus.error(agent=agent_name, stage=stage, payload={
                     "retrying": True, "attempt": attempt,
                     "errors": result.get("errors", [])})
                 self.project.save()
                 continue
+            self._settle(task, result, valid=False, failed=True)
             self._absorb_errors(stage, result)
             self.project.finish_stage(stage, "failed",
                                       summary=result.get("summary", ""),
@@ -354,6 +375,107 @@ class MasterOrchestrator:
             self.project.save()
             return "failed"
         return "failed"
+
+    # ---------------------------------------------------- task collaboration
+    def tasks(self) -> TaskStore:
+        """The durable task store for this project (re-read on each access)."""
+        store = TaskStore(self.project.dir)
+        self._task_store = store
+        return store
+
+    def _adopt_queued(self, stage: str, attempt: int) -> dict | None:
+        """Take over a queued collaboration task for `stage`, if one is ready."""
+        store = self.tasks()
+        for task in store.all():
+            if (task.get("stage") == stage and task.get("status") in
+                    ("queued", "blocked", "assigned")
+                    and task.get("sender") != "master_orchestrator"
+                    and store.ready(task)):
+                store.start(task["id"])
+                task = dict(task, attempt=int(attempt), status="in_progress")
+                self.project.bus.status(
+                    agent="orchestrator", stage=stage,
+                    payload={"task_id": task["id"], "adopted": True,
+                             "from": task.get("sender", "")})
+                return task
+        return None
+
+    def _track(self, task: dict) -> dict:
+        """Record an assignment before the agent sees it (history + routing)."""
+        self.tasks().record(task)
+        self.project.bus.status(agent="orchestrator", stage=task["stage"],
+                                payload={"task_id": task["id"],
+                                         "to": task["agent"],
+                                         "status": "assigned",
+                                         "priority": task["priority"]})
+        return task
+
+    def _settle(self, task: dict, result: dict, *, valid: bool,
+                blocked: bool = False, retrying: bool = False,
+                failed: bool = False) -> None:
+        """Close (or hold) a tracked task with the agent's structured result."""
+        store = self.tasks()
+        try:
+            if failed:
+                store.fail(task["id"], result)
+            elif blocked:
+                if retrying:
+                    store.start(task["id"])
+                else:
+                    store.block(task["id"], result.get("summary", "")
+                                or "awaiting a human decision")
+            elif retrying:
+                store.start(task["id"])
+            else:
+                store.complete(task["id"], result, output_valid=valid)
+        except (KeyError, PermissionError, ValueError):
+            # Tracking must never take down a production; the bus already has
+            # the task/result pair, which is the authoritative message log.
+            pass
+
+    def _dependencies_for(self, stage: str) -> list[str]:
+        """Which earlier tasks this stage must wait for.
+
+        The stage order is the dependency chain, so every stage depends on the
+        last task of the stage before it. That is what makes "evidence approval
+        precedes script production" structural. Two edges are explicit:
+        `script_review` waits on the script, and `creative` waits on BOTH the
+        script and its evidence review.
+        """
+        store = self.tasks()
+        order = list(self.stages)
+        if stage not in order:
+            return []
+        position = order.index(stage)
+        earlier = order[:position]
+        if stage == "creative" and "script_review" in earlier:
+            earlier = ["script", "script_review"]
+        elif earlier:
+            earlier = [earlier[-1]]
+        else:
+            return []
+        deps = []
+        for name in earlier:
+            rows = [t for t in store.all()
+                    if t.get("stage") == name and t.get("status") == "completed"]
+            if rows:
+                deps.append(rows[-1]["id"])
+        return deps
+
+    def _instructions_for(self, stage: str) -> str:
+        spec = STAGE_SPECS[stage]
+        return f"{spec.label}: {spec.description}"
+
+    def _expected_output_for(self, stage: str) -> str:
+        spec = STAGE_SPECS[stage]
+        produced = ", ".join(spec.produces) or "structured result"
+        return f"{produced} (a validated result dict; handoff to " \
+               f"{spec.hand_to or 'the human approval gate'})"
+
+    def _priority_for(self, stage: str) -> str:
+        """Human gates and the final QC are urgent; production work is normal."""
+        return "high" if stage in ("evidence", "script_review", "qc",
+                                   "publish_prep") else "normal"
 
     def _agent_name_for(self, stage: str) -> str:
         """Registry first (supports runtime-registered agents), spec second."""

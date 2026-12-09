@@ -527,7 +527,8 @@ def main(argv=None) -> int:
                         choices=["doctor", "start", "sim", "discover", "topics",
                                  "status", "resume", "pause", "cancel", "approve",
                                  "approve-production", "list", "dashboard", "tick",
-                                 "produce"],
+                                 "produce", "departments", "tasks", "revise",
+                                 "rework", "feedback"],
                         help="orchestrator command")
     parser.add_argument("--project", default="", help="project id")
     parser.add_argument("--project-id", default="", help="explicit new project id")
@@ -542,6 +543,14 @@ def main(argv=None) -> int:
     parser.add_argument("--stop-after", default="", help="stop after this stage")
     parser.add_argument("--max-stages", type=int, default=None)
     parser.add_argument("--format", default="", choices=["", "short", "long"])
+    parser.add_argument("--notes", default="",
+                        help="revise: the Creative Director's notes")
+    parser.add_argument("--findings", default="",
+                        help="rework: the QC findings for the returned task")
+    parser.add_argument("--stage", default="",
+                        help="rework: the stage being returned")
+    parser.add_argument("--metrics", default="",
+                        help="feedback: JSON object of episode metrics")
     parser.add_argument("--run", action="store_true",
                         help="produce: actually start the pipeline (default is a "
                              "dry run that only shows the command)")
@@ -596,8 +605,100 @@ def main(argv=None) -> int:
         "dashboard": cmd_dashboard,
         "tick": cmd_tick,
         "produce": cmd_produce,
+        "departments": cmd_departments,
+        "tasks": cmd_tasks,
+        "revise": cmd_revise,
+        "rework": cmd_rework,
+        "feedback": cmd_feedback,
     }
     return handlers[args.command](args)
+
+
+def cmd_departments(args) -> int:
+    from src.orchestrator import departments
+    for key, dept in departments.DEPARTMENTS.items():
+        print(f"{dept['label']}  (lead: {dept['lead']})")
+        print(f"   {dept['purpose']}")
+        for member in departments.roster():
+            if member["department"] != key:
+                continue
+            mark = "lead" if member["lead"] else "    "
+            print(f"   {mark} {member['label']:<30} reports to "
+                  f"{member['reports_to']}")
+        print()
+    spare = departments.unassigned_agents()
+    if spare:
+        print("unassigned registered agents: " + ", ".join(spare))
+    return 0
+
+
+def cmd_tasks(args) -> int:
+    orchestrator = _orchestrator(args.project, root=args.root)
+    store = orchestrator.tasks()
+    summary = store.summary()
+    print(f"tasks: {summary['total']} total, {summary['active']} active, "
+          f"{summary['completed']} completed, {summary['failed']} failed")
+    print(f"awaiting a dependency: {summary['awaiting_dependency']}")
+    for task in store.all():
+        print(f"  {task['id']} {task['stage']:<14} {task['status']:<11} "
+              f"{task['sender']} -> {task['agent']} "
+              f"[{task['priority']}] deps={len(task.get('depends_on') or [])}")
+    blocked = store.blocked_tasks()
+    if blocked:
+        print("\nblocked by a dependency:")
+        for task in blocked:
+            print(f"  {task['id']} {task['stage']} waits on "
+                  f"{', '.join(task.get('depends_on') or [])}")
+    return 0
+
+
+def cmd_revise(args) -> int:
+    from src.orchestrator import collaboration
+    orchestrator = _orchestrator(args.project, root=args.root)
+    try:
+        task = collaboration.request_script_revision(
+            orchestrator, args.notes, by="creative_director_agent")
+    except collaboration.CollaborationError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(f"revision queued: {task['id']} for the scriptwriter")
+    print("resume the production to run it: faceless deepscan resume --project "
+          f"{orchestrator.project.id}")
+    return 0
+
+
+def cmd_rework(args) -> int:
+    from src.orchestrator import collaboration
+    orchestrator = _orchestrator(args.project, root=args.root)
+    try:
+        task = collaboration.return_for_rework(
+            orchestrator, args.stage, args.findings, by="qc_agent")
+    except collaboration.CollaborationError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(f"rework queued: {task['id']} for {task['agent']} ({task['stage']})")
+    return 0
+
+
+def cmd_feedback(args) -> int:
+    import json as _json
+
+    from src.orchestrator import collaboration
+    try:
+        metrics = _json.loads(args.metrics or "{}")
+    except ValueError as exc:
+        print(f"error: --metrics must be JSON ({exc})", file=sys.stderr)
+        return 2
+    orchestrator = _orchestrator(args.project, root=args.root)
+    try:
+        payload = collaboration.send_analytics_feedback(
+            orchestrator, metrics, episode=args.topic)
+    except collaboration.CollaborationError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print("analytics feedback recorded for the Topic Hunter: "
+          f"{sorted(payload['metrics'])}")
+    return 0
 
 
 def cmd_produce(args) -> int:

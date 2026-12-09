@@ -76,3 +76,41 @@ music, rendering, QA, thumbnails, or upload planning.
    panel (stdlib HTTP server, 0.0.0.0, embeddable, no external assets).
 10. `src/orchestrator/main.py` + `src/cli.py` — `faceless deepscan`.
 11. Tests, docs, changelog.
+
+## 5. Centralized collaboration layer (audit first, then additive)
+
+Audited before writing: `registry` already registered agents and workflows,
+`orchestrator._run_stage` already routed tasks and retried recoverable
+failures, `bus` already logged messages, and `dashboard.py` already rendered
+status. What was genuinely missing:
+
+| Requirement | Before | Now |
+| --- | --- | --- |
+| Departments | none | `departments.py`: 5 departments; roster read from the live registry, so an agent can never be claimed unless registered; `unassigned_agents()` surfaces gaps |
+| Reporting lines | none | `reporting_line()`: every agent reports to the Executive Orchestrator; department leads are named for in-department revisions |
+| Structured task message | 6 fields (id/stage/agent/project/attempt/payload) | all 10 required fields: task id, sender, recipient, project id, instructions, required input, expected output, priority, status, result — validated by `validate_task` |
+| Persistent task tracking | stage-level only | `tasks.py` `TaskStore`: JSON store, status lifecycle, immutable history per task, completed tasks cannot be rewritten |
+| Dependencies | implicit stage order only | explicit `depends_on` edges + `ready()`; fresh tasks depend only on completed work; `dependencies()` feeds the dashboard |
+| Availability | none | `availability()` derived from real active/blocked task load, not a guess |
+| Output validation | `validate_result` (shape) | plus `output_valid` per task; a rejected output is recorded, never deleted |
+| Script revision | none | `collaboration.request_script_revision()` (Creative Director only) creates a NEW task that the next run adopts; the old script is never overwritten |
+| QC rework | none | `collaboration.return_for_rework()` resets the named stage and queues a rework task carrying the findings |
+| Analytics feedback | none | `collaboration.send_analytics_feedback()` writes a `feedback` bus message; it never approves a topic or edits a score |
+| Dashboard | agents, stages, ledger | + departments, per-agent availability, task table, dependency graph, communication history, one list of human approvals; same data in `render_text` and the HTML panel |
+| CLI | start/status/approve/dashboard | + `departments`, `tasks`, `revise`, `rework`, `feedback`, `produce` |
+
+Workflow mapping (brief → code): Topic Hunter owns stage `trend_scout` (the
+older Trend Scout agent is superseded and not registered); the Evidence Auditor
+owns two separate stages (`evidence`, `script_review`) so nothing loops back
+into a finished stage; Quality Control returns work rather than re-rendering;
+Publishing Team = the Packaging/SEO agent plus the human approval gate. The
+handoff graph stays acyclic (`hand_to` always points forward) and a test
+enforces it.
+
+Not changed: `run.py`, the daily pipeline, the renderer, research, QA, SEO,
+upload. The collaboration layer coordinates; it does not re-implement.
+
+Known constraints (unchanged): this sandbox blocks outbound HTTPS except
+GitHub/PyPI, so live research/topic collection cannot be demonstrated here —
+the Research Agent reports "no sourced facts" honestly rather than inventing
+any. `YT_API_KEY` is optional (free) for live YouTube trends.

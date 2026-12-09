@@ -159,6 +159,34 @@
         </table>
       </div>
 
+      <div class="card" style="margin-top:14px">
+        <h3>Departments &amp; agent availability</h3>
+        <div id="departments"></div>
+      </div>
+
+      <div class="grid" style="margin-top:14px">
+        <div class="card"><h3>Task routing &amp; dependencies</h3>
+          <div id="task-summary" class="small"></div>
+          <table style="margin-top:8px">
+            <thead><tr><th>Task</th><th>From → To</th><th>Stage</th>
+              <th>Priority</th><th>Status</th></tr></thead>
+            <tbody id="tasks"></tbody>
+          </table>
+        </div>
+        <div class="card"><h3>Human approval required</h3>
+          <div id="approvals"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Agent communication history</h3>
+        <table>
+          <thead><tr><th>At</th><th>Kind</th><th>From</th><th>To</th>
+            <th>Stage</th><th>Detail</th></tr></thead>
+          <tbody id="messages"></tbody>
+        </table>
+      </div>
+
       <div class="grid" style="margin-top:14px">
         <div class="card"><h3>Claims ledger</h3><div id="ledger"></div></div>
         <div class="card"><h3>Failed tasks &amp; errors</h3><div id="errors"></div></div>
@@ -253,6 +281,44 @@ async function loadDetail() {
     <tr class="stage-row"><td>${i+1}</td><td>${esc(s.label)}</td>
     <td class="small">${esc(s.agent)}</td><td>${pill(s.status)}</td>
     <td>${s.attempts||0}</td><td class="small muted">${esc(s.summary||'')}</td></tr>`).join('');
+  const depts = d.departments || [];
+  $('departments').innerHTML = depts.length ? depts.map(dept => `
+    <div style="margin-bottom:12px">
+      <strong>${esc(dept.label)}</strong>
+      <div class="muted small">${esc(dept.purpose)}</div>
+      ${dept.members.map(m => `<div class="agent">
+        <div><code>${esc(m.name)}</code>${m.lead ? ' <span class="pill info">lead</span>' : ''}
+          <div class="muted small">${esc(m.label)} · reports to ${esc(m.reports_to)}
+          · ${m.completed} completed / ${m.failed} failed</div></div>
+        <div>${pill((m.availability||{}).state || 'idle')}</div></div>`).join('')}
+    </div>`).join('') : '<div class="muted small">No departments.</div>';
+
+  const ts = d.task_store || {summary:{}, tasks:[], failed:[], blocked:[]};
+  const tsum = ts.summary || {};
+  $('task-summary').innerHTML = `total ${tsum.total||0} · active ${tsum.active||0}
+    · completed ${tsum.completed||0} · failed ${tsum.failed||0}
+    · awaiting dependency ${tsum.awaiting_dependency||0}`;
+  $('tasks').innerHTML = (ts.tasks||[]).length ? ts.tasks.map(t => `
+    <tr><td><code>${esc((t.id||'').slice(-8))}</code></td>
+    <td class="small">${esc(t.sender)} → ${esc(t.agent)}</td>
+    <td class="small">${esc(t.stage)}</td><td>${esc(t.priority)}</td>
+    <td>${pill(t.status)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted small">No tasks recorded yet.</td></tr>';
+
+  $('approvals').innerHTML = (d.human_approvals||[]).length
+    ? d.human_approvals.map(a => `<div class="agent"><div>
+        <code>${esc(a.stage)}</code> <span class="pill warn">${esc(a.kind)}</span>
+        <div class="muted small">${esc(a.reason)}</div></div></div>`).join('')
+    : '<div class="muted small">Nothing waiting on a human.</div>';
+
+  $('messages').innerHTML = (d.messages||[]).length ? d.messages.slice().reverse().map(m => `
+    <tr><td class="small muted">${esc((m.at||'').replace('T',' ').slice(11,19))}</td>
+    <td><span class="pill ${m.kind==='error'?'bad':m.kind==='handoff'?'warn':'idle'}">${esc(m.kind)}</span></td>
+    <td class="small">${esc(m.sender)}</td><td class="small">${esc(m.recipient)}</td>
+    <td class="small">${esc(m.stage)}</td>
+    <td class="small muted">${esc(m.summary||'').slice(0,90)}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted small">No messages yet.</td></tr>';
+
   $('ledger').innerHTML = (d.ledger_markdown || '<div class="muted small">No ledger yet.</div>');
   const errs = d.stages.flatMap(s => (s.errors||[]).map(e => ({...e, stage:s.label})));
   $('errors').innerHTML = errs.length ? errs.map(e => `
