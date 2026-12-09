@@ -66,18 +66,34 @@ def merge_lexicon(entries, override):
     return merged
 
 
+def speakable(say):
+    """Lowercase all-caps syllables so Kokoro does not spell the letters.
+
+    "TUN-hime" becomes "tun-hime". Mixed-case forms such as "Koofoo" are
+    left alone. No replacement should contain an all-caps token.
+    """
+    def lower_caps(match):
+        token = match.group(0)
+        if len(token) >= 2 and token.isupper():
+            return token.lower()
+        return token
+    return re.sub(r"[A-Za-z']+", lower_caps, str(say or ""))
+
+
 def apply_lexicon(text, entries):
     """Replace whole-word lexicon hits with their spoken form.
 
     `entries` is the list from load_lexicon (already longest-first).
     Spoken forms are single tokens so the word count stays the same.
+    All-caps syllables are lowercased before they reach Kokoro.
     """
     out = text or ""
     for term, say in entries or []:
         if not term or not say:
             continue
+        spoken = speakable(say)
         pattern = re.compile(rf"\b{re.escape(term)}\b", re.IGNORECASE)
-        out = pattern.sub(lambda _match, spoken=say: spoken, out)
+        out = pattern.sub(lambda _match, spoken=spoken: spoken, out)
     return out
 
 

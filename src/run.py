@@ -140,8 +140,9 @@ def write_log(log):
 def run_cmd(cmd, step, log):
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        log_step(log, step, "FAILED", (result.stderr or result.stdout)[-500:])
-        raise SystemExit(f"Step failed: {step} (exit {result.returncode})")
+        tail = (result.stderr or result.stdout or "")[-800:]
+        log_step(log, step, "FAILED", tail[-500:])
+        raise SystemExit(f"Step failed: {step} (exit {result.returncode}): {tail}")
     log_step(log, step, "ok", (result.stdout or "").strip().splitlines()[-1]
              if result.stdout.strip() else "")
     return result
@@ -168,7 +169,7 @@ def run_step(log, step, cmd, args, module=None, argv=None):
         out = buf.getvalue()
         if rc not in (0, None):
             log_step(log, step, "FAILED", out[-500:])
-            raise SystemExit(f"Step failed: {step} (exit {rc})")
+            raise SystemExit(f"Step failed: {step} (exit {rc}): {out[-800:]}")
         last = out.strip().splitlines()[-1] if out.strip() else ""
         log_step(log, step, "ok", last)
         return out
@@ -679,9 +680,9 @@ def main(argv=None):
             all_qa.extend(qa_reports)
         # Combined QA report for the run (per-video reports also exist).
         with open("data/qa_report.json", "w", encoding="utf-8") as fh:
-            json.dump({"run": log["started_at"], "niche": niche,
-                       "reports": all_qa,
-                       "videos": [o["video"] for o in all_outputs]}, fh, indent=2)
+            json.dump(combined_qa_report(
+                log["started_at"], niche, all_qa, all_outputs,
+                (episode_state or {}).get("evidence_warnings")), fh, indent=2)
         log_step(log, "qa:all", "ok",
                  f"{len(all_outputs)} video(s) passed QA: "
                  + ", ".join(o["video"] for o in all_outputs))
@@ -728,8 +729,11 @@ def main(argv=None):
                         n_items=n_items, brand=brand,
                         title=script.get("title") or script["topic"],
                         hook=script.get("hook") or "",
-                        custom_text=script.get("thumbnail_text") or "")
-                    thumb_map[script["topic"]] = results
+                        custom_text=script.get("thumbnail_text") or "",
+                        rank=script.get("rank") or 1)
+                    thumb_map[f"{fmt}|{script['topic']}"] = results
+                    if fmt == "long" or script["topic"] not in thumb_map:
+                        thumb_map[script["topic"]] = results
                     if not all(r["qa_ok"] for r in results):
                         log_step(log, f"thumbnail:{fmt}:{slug(script['topic'])}",
                                  "WARNING", "a thumbnail variant failed QA — "
@@ -782,17 +786,21 @@ def main(argv=None):
                          "data/engagement_drafts.json (+ .md) — human review, paste in Studio")
             except Exception as exc:
                 log_step(log, "engagement", "WARNING", f"engagement drafts failed ({exc})")
-    except SystemExit:
+    except SystemExit as exc:
         log["status"] = "FAILED"
         write_log(log)
-        _write_episode_result(episode_state, status="production_failed", outputs=all_outputs, qa_reports=all_qa)
+        detail = exc.code if isinstance(exc.code, str) else str(exc)
+        _write_episode_result(episode_state, status="production_failed",
+                              outputs=all_outputs, qa_reports=all_qa, error=detail)
         raise
-    except Exception:
+    except Exception as exc:
         # Unexpected errors (KeyError, FileNotFoundError, ...) must also
         # leave a FAILED log, not a stale "ok" one from a previous run.
         log["status"] = "FAILED"
         write_log(log)
-        _write_episode_result(episode_state, status="production_failed", outputs=all_outputs, qa_reports=all_qa)
+        detail = f"{type(exc).__name__}: {exc}"
+        _write_episode_result(episode_state, status="production_failed",
+                              outputs=all_outputs, qa_reports=all_qa, error=detail)
         raise
     log["status"] = "ok"
     log["finished_at"] = datetime.now(timezone.utc).isoformat()
@@ -818,7 +826,18 @@ def main(argv=None):
     return 0
 
 
-def _write_episode_result(episode_state, status, outputs, qa_reports):
+def combined_qa_report(started_at, niche, reports, outputs, evidence_warnings=None):
+    """The run-level QA file. Evidence warnings stay visible here."""
+    return {
+        "run": started_at,
+        "niche": niche,
+        "reports": reports,
+        "videos": [item.get("video") for item in outputs or []],
+        "evidence_warnings": list(evidence_warnings or []),
+    }
+
+
+def _write_episode_result(episode_state, status, outputs, qa_reports, error=None):
     """Write production status back into episode.json. Does not touch qa."""
     if not episode_state:
         return
@@ -837,10 +856,11 @@ def _write_episode_result(episode_state, status, outputs, qa_reports):
         except (OSError, ValueError):
             thumb_map = {}
 
-    def thumb_for(topic):
-        for thumb in thumb_map.get(topic) or []:
-            if isinstance(thumb, dict) and thumb.get("path"):
-                return thumb["path"]
+    def thumb_for(topic, kind):
+        for key in (f"{kind}|{topic}", topic):
+            for thumb in thumb_map.get(key) or []:
+                if isinstance(thumb, dict) and thumb.get("path"):
+                    return thumb["path"]
         return None
 
     videos = []
@@ -850,7 +870,7 @@ def _write_episode_result(episode_state, status, outputs, qa_reports):
         script = item.get("script") or {}
         video = item.get("video")
         kind = item.get("format") or ""
-        thumb = thumb_for(script.get("topic", ""))
+        thumb = thumb_for(script.get("topic", ""), kind)
         subtitle = (video + ".ass") if video else None
         videos.append({
             "kind": kind,
@@ -876,7 +896,7 @@ def _write_episode_result(episode_state, status, outputs, qa_reports):
             "thumbnail_path": long_thumb,
             "videos": videos,
             "artifact_name": "faceless-videos" if os.environ.get("GITHUB_ACTIONS") else None,
-            "error": None if ok else "pipeline failed",
+            "error": None if ok else (error or "pipeline failed"),
             "render_qa": list(qa_reports or []),
             "notes": " ".join(warnings),
         },

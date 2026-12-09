@@ -227,7 +227,7 @@ def build_entry(script, config, fmt, series_name="", episode=None, thumbnails=No
             from src.credits import SYNTHETIC_DISCLOSURE
         except ImportError:
             from credits import SYNTHETIC_DISCLOSURE
-        description_parts.append(SYNTHETIC_DISCLOSURE)
+        description_parts.append(script.get("ai_disclosure") or SYNTHETIC_DISCLOSURE)
     return {
         "format": fmt,
         "topic": topic,

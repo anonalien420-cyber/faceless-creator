@@ -377,5 +377,238 @@ class QueriesTests(unittest.TestCase):
         self.assertEqual(queries, ["Great Pyramid of Giza"])
 
 
+class JfkRenderFixTests(unittest.TestCase):
+    def test_progress_bar_uses_drawtext_time_not_drawbox_thickness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            filt = video._progress_bar_filter(temp, 1280, 720, 90, "white", "DejaVuSans")
+        self.assertIn("drawtext=", filt)
+        self.assertIn("-text_w+w*t/", filt)
+        self.assertNotIn("drawbox", filt)
+        self.assertNotRegex(filt, r"w='[0-9]+\*t/")
+
+    def test_quoted_thumbnail_claim_is_normalized(self):
+        line = "'UNKNOWN QUANTITY'? 180 PAGES"
+        ok, reason = thumbnail.validate_claim(
+            line,
+            "The file was an unknown quantity: 180 pages of notes.",
+            topic="jfk files",
+        )
+        self.assertTrue(ok, reason)
+
+    def test_thumbnail_names_include_format_and_record_drawn_text(self):
+        line = "'UNKNOWN QUANTITY'? 180 PAGES"
+        with tempfile.TemporaryDirectory() as temp:
+            results = thumbnail.generate_variants(
+                "jfk files",
+                "The file was an unknown quantity: 180 pages of notes.",
+                temp, "jfk-files", fmt="long", rank=2, custom_text=line,
+            )
+        names = [os.path.basename(item["path"]) for item in results]
+        self.assertTrue(any(name.startswith("long-02-jfk-files-thumb-") for name in names))
+        self.assertIn(line, [item["text"] for item in results])
+
+    def test_lexicon_never_emits_an_all_caps_token(self):
+        spoken = pronounce.apply_lexicon(
+            "Oswald met Joe.",
+            [("Oswald", "TUN-hime"), ("Joe", "joe-uh-NEE-deez")],
+        )
+        self.assertEqual(spoken, "tun-hime met joe-uh-nee-deez.")
+        for token in re.findall(r"[A-Za-z']+", spoken):
+            self.assertFalse(len(token) >= 2 and token.isupper(), token)
+        kept = pronounce.apply_lexicon("Khufu at Giza.", [("Khufu", "Koofoo"), ("Giza", "Geezah")])
+        self.assertEqual(kept, "Koofoo at Geezah.")
+
+    def test_caption_tidy_drops_punctuation_only_cues(self):
+        self.assertEqual(video.tidy_caption_line("."), "")
+        self.assertEqual(video.tidy_caption_line("In 1967 , ."), "In 1967,")
+        self.assertEqual(video.tidy_caption_line("Oswald ?"), "Oswald")
+        self.assertEqual(video.tidy_caption_line("clean on screen."), "clean on screen.")
+        words = [
+            {"text": "In", "start": 0.0, "end": 0.2},
+            {"text": "1967", "start": 0.2, "end": 0.5},
+            {"text": ",", "start": 0.5, "end": 0.55},
+            {"text": ".", "start": 0.55, "end": 0.6},
+            {"text": "Oswald", "start": 0.7, "end": 1.1},
+            {"text": "?", "start": 1.1, "end": 1.2},
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            ass = os.path.join(temp, "cap.ass")
+            video.make_ass("In 1967. Oswald", 2, ass, width=1920, height=1080,
+                           timings={"words": words}, karaoke=False)
+            body = Path(ass).read_text(encoding="utf-8")
+            srt = Path(ass[:-4] + ".srt").read_text(encoding="utf-8")
+        self.assertNotIn("Oswald?", body)
+        self.assertNotIn("1967 ,", body)
+        self.assertIn("Oswald", srt)
+        self.assertTrue(srt.strip().splitlines()[0] == "1")
+
+    def test_episode_skips_engagement_prompts_and_uses_verbatim_title(self):
+        seen = {}
+
+        def fake_ffmpeg(cmd):
+            seen["cmd"] = cmd
+
+        with tempfile.TemporaryDirectory() as temp:
+            out = os.path.join(temp, "out.mp4")
+
+            def keep_dir(prefix="tmp", dir=None):
+                path = os.path.join(temp, "draw")
+                os.makedirs(path, exist_ok=True)
+                return path
+
+            with mock.patch.object(video.tempfile, "mkdtemp", keep_dir), \
+                 mock.patch.object(video.shutil, "rmtree"), \
+                 mock.patch.object(video, "_run_ffmpeg", fake_ffmpeg), \
+                 mock.patch.object(video, "_finish_render"), \
+                 mock.patch.object(video, "_persist_credits"):
+                video.build_video({
+                    "episode_id": "jfk",
+                    "topic": "the cia and jfk",
+                    "title": "The CIA and the JFK Files",
+                    "text": "A short documentary line about the files.",
+                    "hook": "",
+                }, os.path.join(temp, "missing.mp3"), out, duration=8, width=1280, height=720)
+            title = Path(os.path.join(temp, "draw", "title.txt")).read_text(encoding="utf-8")
+            names = os.listdir(os.path.join(temp, "draw"))
+        self.assertEqual(" ".join(title.split()), "The CIA and the JFK Files")
+        self.assertNotIn("Cia", title)
+        self.assertFalse(any("prompt" in name for name in names))
+        graph = " ".join(seen["cmd"])
+        self.assertIn("-text_w+w*t/", graph)
+        self.assertNotIn("drawbox=x=0:y=", graph)
+
+    def test_scene_assets_are_used_and_missing_ones_fall_back(self):
+        with tempfile.TemporaryDirectory() as temp:
+            still = os.path.join(temp, "still.png")
+            from PIL import Image
+            Image.new("RGB", (1200, 800), (20, 40, 80)).save(still)
+            previous = os.getcwd()
+            os.chdir(temp)
+            try:
+                with mock.patch("src.archival.fetch_archival_stills", return_value=[{
+                         "path": still, "type": "image", "title": "fallback still",
+                         "source_url": "https://example.test/still", "license": "CC BY",
+                     }]) as fetched:
+                    # The function imports archival inside the call.
+                    planned = video.resolve_episode_scenes({
+                        "episode_id": "jfk",
+                        "scenes": [
+                            {"asset_type": "text_card", "narration": "A card about the files",
+                             "visual_query": "card"},
+                            {"asset_type": "stock", "source_url": still,
+                             "narration": "The photograph", "license": "CC BY",
+                             "visual_query": "photo"},
+                            {"asset_type": "map", "source_url": os.path.join(temp, "gone.png"),
+                             "narration": "A missing map", "visual_query": "Dallas map"},
+                        ],
+                    }, min_resolution=100)
+                card = planned[0]["path"]
+                if not os.path.isabs(card):
+                    card = os.path.join(temp, card)
+                self.assertTrue(os.path.exists(card))
+            finally:
+                os.chdir(previous)
+        self.assertEqual(planned[0]["provider"], "text_card")
+        self.assertEqual(planned[1]["path"], still)
+        self.assertTrue(planned[2].get("fallback"))
+        self.assertGreaterEqual(fetched.call_count, 1)
+
+    def test_ai_chip_only_covers_generated_scenes(self):
+        enable = video._ai_chip_enable({
+            "scenes": [
+                {"narration": "one two", "ai_generated": False},
+                {"narration": "three four", "asset_type": "ai_image"},
+            ],
+        }, 10)
+        self.assertIn("between(t,", enable)
+        self.assertNotIn("between(t,0.00", enable)
+
+    def test_failed_render_records_the_real_error(self):
+        from src.run import _write_episode_result
+        document = json.loads(
+            (ROOT / "episodes" / "giza-pyramid-short" / "episode.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            path = os.path.join(temp, "episode.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(document, fh)
+            state = {"episode": document, "path": path, "evidence_warnings": [
+                "script.paragraphs[15] cites UNKNOWN claim C038 without uncertainty language.",
+            ]}
+            previous = os.getcwd()
+            os.chdir(temp)
+            try:
+                _write_episode_result(
+                    state, "production_failed", [], [],
+                    error="ffmpeg failed (234): Position, size or thickness out of range")
+            finally:
+                os.chdir(previous)
+            written = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.assertIn("thickness out of range", written["production"]["error"])
+        self.assertNotEqual(written["production"]["error"], "pipeline failed")
+
+    def test_qa_report_includes_evidence_warnings(self):
+        payload = run.combined_qa_report(
+            "2026-12-09T00:00:00Z", "history_mystery", [], [],
+            ["script.paragraphs[15] cites UNKNOWN claim C038 without uncertainty language."],
+        )
+        self.assertIn("C038", payload["evidence_warnings"][0])
+
+    def test_long_thumbnail_is_not_replaced_by_the_short(self):
+        from src.run import _write_episode_result
+        document = json.loads(
+            (ROOT / "episodes" / "giza-pyramid-short" / "episode.json").read_text(encoding="utf-8"))
+        topic = "The Great Pyramid of Giza"
+        with tempfile.TemporaryDirectory() as temp:
+            path = os.path.join(temp, "episode.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(document, fh)
+            os.makedirs(os.path.join(temp, "data"))
+            with open(os.path.join(temp, "data", "thumbnails.json"), "w", encoding="utf-8") as fh:
+                json.dump({
+                    f"long|{topic}": [{"path": "data/thumbnails/long-01-giza-thumb-a.png"}],
+                    f"short|{topic}": [{"path": "data/thumbnails/short-01-giza-thumb-a.png"}],
+                    topic: [{"path": "data/thumbnails/short-01-giza-thumb-a.png"}],
+                }, fh)
+            state = {"episode": document, "path": path, "evidence_warnings": []}
+            previous = os.getcwd()
+            os.chdir(temp)
+            try:
+                _write_episode_result(state, "production_done", [
+                    {"format": "long", "video": "data/videos_long/01-giza.mp4",
+                     "script": {"topic": topic}},
+                    {"format": "short", "video": "data/videos_short/01-giza.mp4",
+                     "script": {"topic": topic}},
+                ], [])
+            finally:
+                os.chdir(previous)
+            written = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.assertEqual(
+            written["production"]["thumbnail_path"],
+            "data/thumbnails/long-01-giza-thumb-a.png")
+        self.assertEqual(
+            written["production"]["videos"][1]["thumbnail_path"],
+            "data/thumbnails/short-01-giza-thumb-a.png")
+
+    def test_credits_record_only_assets_used_in_the_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = os.path.join(temp, "v.mp4")
+            Path(out).write_bytes(b"x")
+            with mock.patch("src.credits.add_assets") as add, \
+                 mock.patch("src.credits.mark_synthetic"):
+                video._persist_credits(out, [{
+                    "path": "used.png", "title": "Used still",
+                    "source_url": "https://example.test/used",
+                    "license": "CC BY", "type": "image",
+                }], {"scene_credits": [{
+                    "title": "Unused scene",
+                    "source_url": "https://example.test/unused",
+                    "license": "CC BY",
+                }]})
+            titles = [item["title"] for item in add.call_args.args[0]]
+            sidecar = json.loads(Path(out + ".credits.json").read_text(encoding="utf-8"))
+        self.assertEqual(titles, ["Used still"])
+        self.assertEqual([item["title"] for item in sidecar["assets"]], ["Used still"])
+
+
 if __name__ == "__main__":
     unittest.main()

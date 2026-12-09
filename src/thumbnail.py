@@ -132,8 +132,9 @@ def validate_claim(text, script_text, topic="", n_items=None):
             return False, f"#{n} does not exist (script has {n_items} items)"
         if marker not in script_lower and marker not in (topic or "").lower():
             return False, f"{marker} is not a numbered point in the script or topic"
-    for word in re.findall(r"[a-z']+", text.lower()):
-        if word in GENERIC_WORDS or word in topic_words or len(word) <= 2:
+    for raw in re.findall(r"[a-z0-9']+", text.lower()):
+        word = raw.strip("'\"")
+        if not word or word in GENERIC_WORDS or word in topic_words or len(word) <= 2:
             continue
         # Whole-word match: a substring test let "art" pass inside "start",
         # weakening the truth check.
@@ -199,7 +200,7 @@ def curiosity_lines(topic, script_text, n_items=None, title="", hook=""):
 def make_thumbnail(text, output, image=None, video=None, fmt="long",
                    script_text="", topic="", n_items=None,
                    focal="center", accent=(255, 203, 5),
-                   before_after=False, brand=None):
+                   before_after=False, brand=None, preserve=False):
     from PIL import Image, ImageDraw, ImageFont
     # Brand kit: accent colour + font fall back to the channel defaults
     # when no brand is supplied, so thumbnails match the video cards.
@@ -219,9 +220,10 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
         print(f"THUMBNAIL CLAIM REFUSED: {text!r} — {reason}. "
               f"Falling back to truthful line {fallback!r}.")
         text = fallback
-    # Max 3-4 huge words of large text: truncate, never cram a sentence in.
+    # Explicit thumbnail lines are drawn as given. Generated lines stay
+    # at four words so a title does not become a paragraph.
     words = (text or "").split()
-    short_text = " ".join(words[:4])
+    short_text = text.strip() if preserve else " ".join(words[:4])
     if image and os.path.exists(image):
         base = Image.open(image).convert("RGB")
         canvas = _fill_crop(base, width, height, focal=focal)
@@ -287,12 +289,12 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
     canvas.save(output)
     print(f"Thumbnail -> {output} ({width}x{height}, text: {short_text!r}, "
           f"focal: {focal}, accent: {accent})")
-    return output
+    return short_text
 
 
 def generate_variants(topic, script_text, outdir, slug, image=None,
                       video=None, fmt="long", n_items=None, custom_text="",
-                      brand=None, title="", hook=""):
+                      brand=None, title="", hook="", rank=1):
     """Generate 2 A/B variants. Returns list of (path, text, qa_ok, qa_detail).
 
     Variant A uses a saliency-aware focal crop (keeps the subject in
@@ -316,14 +318,14 @@ def generate_variants(topic, script_text, outdir, slug, image=None,
     ]
     results = []
     for suffix, line, focal, accent in specs:
-        path = os.path.join(outdir, f"{slug}-thumb-{suffix}.png")
-        make_thumbnail(line, path, image=image, video=video, fmt=fmt,
-                       script_text=script_text, topic=topic, n_items=n_items,
-                       focal=focal, accent=accent, before_after=before_after,
-                       brand=brand)
+        path = os.path.join(outdir, f"{fmt}-{int(rank):02d}-{slug}-thumb-{suffix}.png")
+        drawn = make_thumbnail(line, path, image=image, video=video, fmt=fmt,
+                               script_text=script_text, topic=topic, n_items=n_items,
+                               focal=focal, accent=accent, before_after=before_after,
+                               brand=brand, preserve=bool(custom_text and line == custom_text))
         ok, detail = check_thumbnail(path, fmt=fmt)
         print(f"Thumbnail QA {'PASS' if ok else 'FAIL'} (variant {suffix}): {detail}")
-        results.append({"path": path, "text": line, "variant": suffix,
+        results.append({"path": path, "text": drawn, "variant": suffix,
                         "qa_ok": ok, "qa_detail": detail})
     return results
 
