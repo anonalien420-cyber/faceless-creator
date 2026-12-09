@@ -17,6 +17,7 @@ import urllib.request
 USER_AGENT = "TheDeepScan/1.0 (history documentary pipeline; educational; keyless archival)"
 
 _NC = re.compile(r"non-?commercial|\bnc\b", re.IGNORECASE)
+_ND = re.compile(r"no-?deriv|non-?deriv|\bnd\b|by-nd", re.IGNORECASE)
 _RESERVED = re.compile(r"all rights reserved", re.IGNORECASE)
 _ALLOWED = re.compile(
     r"public\s*domain|publicdomain|cc0|cc-zero|zero/1\.0|"
@@ -35,11 +36,11 @@ def strip_html(value):
 
 
 def license_allowed(name, url=""):
-    """True for PD / CC0 / CC BY / CC BY-SA. False for NC, ARR, or unknown."""
+    """True for PD / CC0 / CC BY / CC BY-SA. False for NC, ND, ARR, or unknown."""
     blob = strip_html(f"{name or ''} {url or ''}")
     if not blob:
         return False
-    if _NC.search(blob) or _RESERVED.search(blob):
+    if _NC.search(blob) or _ND.search(blob) or _RESERVED.search(blob):
         return False
     return bool(_ALLOWED.search(blob))
 

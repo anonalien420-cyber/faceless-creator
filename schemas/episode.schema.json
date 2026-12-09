@@ -1,105 +1,499 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://thedeepscan.local/schemas/episode.schema.json",
-  "title": "Deep Scan episode package",
+  "$id": "deepscan/episode.schema.json",
+  "title": "Deep Scan episode",
   "type": "object",
-  "additionalProperties": true,
-  "required": ["id", "topic", "status", "research", "audit", "script", "creative", "production", "qa"],
+  "required": [
+    "id",
+    "topic",
+    "status",
+    "research",
+    "audit",
+    "script",
+    "creative",
+    "production",
+    "qa",
+    "history"
+  ],
   "properties": {
-    "id": {"type": "string", "minLength": 1},
-    "topic": {"type": "string", "minLength": 1},
-    "status": {"type": "string"},
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Slug; same as the folder name under episodes/"
+    },
+    "topic": {
+      "type": "string",
+      "description": "Working title of the topic (plain string; the repo pipeline reads this)"
+    },
+    "topic_card": {
+      "type": "object",
+      "required": [
+        "title",
+        "angle",
+        "selected_by",
+        "source_batch"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "angle": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Topic Hunter 100-point score"
+        },
+        "score_breakdown": {
+          "type": "object"
+        },
+        "selected_by": {
+          "type": "string"
+        },
+        "source_batch": {
+          "type": "string",
+          "description": "Link or note naming where the topic came from"
+        },
+        "lead_sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "evidence_vs_speculation": {
+          "type": "string"
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "topic_selected",
+        "research_ready",
+        "research_approved",
+        "research_revision",
+        "script_ready",
+        "script_approved",
+        "script_revision",
+        "creative_ready",
+        "production_running",
+        "production_done",
+        "production_failed",
+        "qa_passed",
+        "qa_failed",
+        "awaiting_human_approval"
+      ]
+    },
     "research": {
       "type": "object",
-      "required": ["claims"],
+      "required": [
+        "claims"
+      ],
       "properties": {
+        "summary": {
+          "type": "string"
+        },
         "claims": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "text", "classification", "sources"],
+            "required": [
+              "id",
+              "text",
+              "classification",
+              "sources",
+              "lead_only"
+            ],
             "properties": {
-              "id": {"type": "string", "minLength": 1},
-              "text": {"type": "string", "minLength": 1},
-              "classification": {"enum": ["KNOWN", "DEBATED", "UNKNOWN"]},
+              "id": {
+                "type": "string",
+                "pattern": "^C[0-9]{3}$"
+              },
+              "text": {
+                "type": "string"
+              },
+              "classification": {
+                "enum": [
+                  "KNOWN",
+                  "DEBATED",
+                  "UNKNOWN"
+                ]
+              },
               "sources": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "required": ["title", "url", "publisher", "type"],
-                  "properties": {
-                    "title": {"type": "string"},
-                    "url": {"type": "string"},
-                    "publisher": {"type": "string"},
-                    "type": {"type": "string"}
-                  }
+                  "$ref": "#/$defs/source"
                 }
+              },
+              "lead_only": {
+                "type": "boolean",
+                "description": "true when the only support is a lead source (Wikipedia, Wikidata, a video, a forum). A lead_only claim cannot be approved for the script."
+              },
+              "date": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "For DEBATED: who disagrees and why. For UNKNOWN: what is not known."
               }
             }
+          }
+        },
+        "open_questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }
     },
     "audit": {
       "type": "object",
-      "required": ["research_approved", "script_approved"],
+      "required": [
+        "research_approved",
+        "research_notes",
+        "script_approved",
+        "script_notes",
+        "flagged_claims"
+      ],
       "properties": {
-        "research_approved": {"type": "boolean"},
-        "script_approved": {"type": "boolean"},
-        "notes": {"type": "string"}
+        "research_approved": {
+          "type": "boolean"
+        },
+        "research_notes": {
+          "type": "string"
+        },
+        "script_approved": {
+          "type": "boolean"
+        },
+        "script_notes": {
+          "type": "string"
+        },
+        "flagged_claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "claim_id",
+              "problem",
+              "action"
+            ],
+            "properties": {
+              "claim_id": {
+                "type": "string"
+              },
+              "problem": {
+                "type": "string"
+              },
+              "action": {
+                "enum": [
+                  "fix_source",
+                  "reclassify",
+                  "remove",
+                  "rewrite_in_script"
+                ]
+              },
+              "resolved": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
       }
     },
     "script": {
       "type": "object",
-      "required": ["long_text", "shorts"],
+      "required": [
+        "long_text",
+        "shorts",
+        "paragraphs"
+      ],
       "properties": {
-        "long_text": {"type": "string"},
-        "paragraphs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["text", "claim_ids"],
-            "properties": {
-              "text": {"type": "string"},
-              "claim_ids": {"type": "array", "items": {"type": "string"}}
-            }
-          }
+        "long_text": {
+          "type": "string"
         },
         "shorts": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["text", "claim_ids"],
             "properties": {
-              "text": {"type": "string"},
-              "claim_ids": {"type": "array", "items": {"type": "string"}}
+              "text": {
+                "type": "string"
+              },
+              "claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
             }
           }
+        },
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "claim_ids"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "word_count": {
+          "type": "integer"
         }
       }
     },
     "creative": {
       "type": "object",
-      "required": ["scenes", "thumbnail_text", "title"],
+      "required": [
+        "title",
+        "thumbnail_text",
+        "scenes",
+        "narration_style",
+        "pronunciations"
+      ],
       "properties": {
-        "title": {"type": "string"},
-        "thumbnail_text": {"type": "string"},
+        "title": {
+          "type": "string"
+        },
+        "thumbnail_text": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
         "scenes": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["narration", "visual_query", "asset_type", "ai_generated"],
+            "required": [
+              "narration",
+              "visual_query",
+              "asset_type",
+              "ai_generated"
+            ],
             "properties": {
-              "narration": {"type": "string"},
-              "visual_query": {"type": "string"},
-              "asset_type": {"type": "string"},
-              "ai_generated": {"type": "boolean"}
+              "narration": {
+                "type": "string"
+              },
+              "visual_query": {
+                "type": "string"
+              },
+              "asset_type": {
+                "enum": [
+                  "archival",
+                  "stock",
+                  "map",
+                  "ai_image",
+                  "ai_video",
+                  "text_card"
+                ]
+              },
+              "ai_generated": {
+                "type": "boolean"
+              },
+              "source_url": {
+                "type": "string"
+              },
+              "license": {
+                "type": "string"
+              }
             }
           }
+        },
+        "narration_style": {
+          "type": "string"
+        },
+        "pronunciations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "music_mood": {
+          "type": "string"
+        },
+        "ai_disclosure": {
+          "type": "string"
         }
       }
     },
-    "production": {"type": "object"},
-    "qa": {"type": "object"}
+    "production": {
+      "type": "object",
+      "required": [
+        "status",
+        "run_url",
+        "mp4_path",
+        "thumbnail_path"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_started",
+            "running",
+            "done",
+            "failed"
+          ]
+        },
+        "run_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mp4_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thumbnail_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "artifact_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "required": [
+        "status",
+        "checks",
+        "notes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_started",
+            "passed",
+            "failed"
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "pass"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "pass": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stage",
+          "agent",
+          "status",
+          "at",
+          "note"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "description": "ISO 8601 with offset"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": [
+        "title",
+        "url",
+        "publisher",
+        "type"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "primary",
+            "archival",
+            "scholarly",
+            "government",
+            "museum",
+            "news",
+            "book",
+            "lead"
+          ]
+        },
+        "locator": {
+          "type": "string",
+          "description": "Page, record number, or section"
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Verbatim text copied from the source; never paraphrased into quotes"
+        }
+      }
+    }
   }
 }

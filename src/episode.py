@@ -1,27 +1,62 @@
 """Approved episode packages.
 
-`python -m src.run --episode <dir>` renders from a shared episode directory
-instead of auto-trends. The directory holds episode.json. Rendering is
-refused unless audit.research_approved and audit.script_approved are both
-true. Production paths and status are written back into that file.
+Local: `python -m src.run --episode /absolute/path/to/episode_dir` renders
+that directory and writes episode.json back in place.
 
-The JSON Schema is schemas/episode.schema.json. Validation here is
-enforced in code so a missing jsonschema install cannot skip the gate.
+Actions: workflow_dispatch input `episode` is a path such as
+`episodes/<id>/` on the branch being dispatched. The updated episode.json
+and the credits file are part of the run artifact.
+
+Rendering is refused unless audit.research_approved and
+audit.script_approved are both true, and unless every cited claim passes
+the evidence gate. QA is not written here; that belongs to the Orchestrator.
+Render notes go under production.
 """
 
 import json
 import os
+import re
+from datetime import datetime, timezone
 
 CLASSIFICATIONS = {"KNOWN", "DEBATED", "UNKNOWN"}
 SCHEMA_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "schemas", "episode.schema.json")
 
+# Wikipedia, Wikidata, YouTube, Reddit, and blogs are leads. A KNOWN claim
+# needs at least one source that is not one of these.
+_LEAD_URL = re.compile(
+    r"wikipedia\.org|wikidata\.org|youtube\.com|youtu\.be|reddit\.com|"
+    r"blogspot\.|wordpress\.com|medium\.com|\bblog\b",
+    re.IGNORECASE,
+)
+_UNCERTAIN = re.compile(
+    r"\b(may|might|could|possibly|perhaps|unclear|unknown|debated|disputed|"
+    r"unconfirmed|contested|uncertain|alleged|speculation|speculative|"
+    r"not known|open question|remains unclear)\b",
+    re.IGNORECASE,
+)
+
 
 def schema_document(path=SCHEMA_PATH):
     """Load the JSON Schema shipped with the repo."""
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+def episode_directory(path):
+    """Directory that holds episode.json. Accepts the directory or the file.
+
+    Passing episode.json must not be treated as a directory, or approval.json
+    would be looked up at episode.json/approval.json.
+    """
+    if not path:
+        return ""
+    if os.path.isdir(path):
+        return path
+    if path.endswith(".json"):
+        return os.path.dirname(os.path.abspath(path)) or "."
+    return path
 
 
 def resolve_episode_path(path):
@@ -33,129 +68,82 @@ def resolve_episode_path(path):
         directory = path
     else:
         episode_path = path
-        directory = os.path.dirname(path) or "."
+        directory = os.path.dirname(os.path.abspath(path)) or "."
     if not os.path.exists(episode_path):
         raise SystemExit(f"Refusing to render: episode file not found at {episode_path}.")
     return episode_path, directory
 
 
-def validate_episode(episode):
-    """Return a list of schema errors. Empty means the package is well formed.
+def schema_errors(episode, schema=None):
+    """Validate against schemas/episode.schema.json. Requires jsonschema."""
+    try:
+        import jsonschema
+    except ImportError as exc:
+        return [f"jsonschema is required to validate an episode ({exc})"]
+    schema = schema if schema is not None else schema_document()
+    validator = jsonschema.Draft202012Validator(schema)
+    return [error.message for error in validator.iter_errors(episode)]
 
-    This does not apply the evidence gate. load_episode_package does.
-    """
-    errors = []
-    if not isinstance(episode, dict):
-        return ["episode.json must be a JSON object"]
-    for key in ("id", "topic", "status", "research", "audit", "script",
-                "creative", "production", "qa"):
-        if key not in episode:
-            errors.append(f"missing {key}")
-    if not str(episode.get("id") or "").strip():
-        errors.append("id is empty")
-    if not str(episode.get("topic") or "").strip():
-        errors.append("topic is empty")
-    research = episode.get("research") if isinstance(episode.get("research"), dict) else {}
-    claims = research.get("claims") if isinstance(research, dict) else None
-    claim_ids = set()
-    if not isinstance(claims, list) or not claims:
-        errors.append("research.claims must be a non-empty list")
-        claims = []
-    for index, claim in enumerate(claims, start=1):
-        if not isinstance(claim, dict):
-            errors.append(f"research.claims[{index}] must be an object")
-            continue
-        cid = str(claim.get("id") or "").strip()
-        if not cid:
-            errors.append(f"research.claims[{index}] missing id")
-        elif cid in claim_ids:
-            errors.append(f"duplicate claim id {cid}")
-        else:
-            claim_ids.add(cid)
-        if not str(claim.get("text") or "").strip():
-            errors.append(f"claim {cid or index} missing text")
-        classification = claim.get("classification")
-        if classification not in CLASSIFICATIONS:
-            errors.append(
-                f"claim {cid or index} classification must be KNOWN, DEBATED, or UNKNOWN")
-        sources = claim.get("sources")
-        if not isinstance(sources, list) or not sources:
-            errors.append(f"claim {cid or index} needs at least one source")
-            continue
-        for source in sources:
-            if not isinstance(source, dict):
-                errors.append(f"claim {cid or index} source must be an object")
+
+def source_is_lead(source):
+    """True for Wikipedia, Wikidata, YouTube, Reddit, blogs, or type=lead."""
+    if not isinstance(source, dict):
+        return True
+    if str(source.get("type") or "").strip().lower() == "lead":
+        return True
+    blob = " ".join(str(source.get(key) or "") for key in ("url", "publisher", "title"))
+    return bool(_LEAD_URL.search(blob))
+
+
+def claim_has_non_lead_source(claim):
+    return any(not source_is_lead(source) for source in (claim.get("sources") or []))
+
+
+def _cited_blocks(episode):
+    script = episode.get("script") or {}
+    blocks = []
+    for kind, items in (("paragraphs", script.get("paragraphs") or []),
+                        ("shorts", script.get("shorts") or [])):
+        for index, item in enumerate(items or [], start=1):
+            if isinstance(item, dict):
+                blocks.append((kind, index, item))
+    return blocks
+
+
+def check_citations(episode):
+    """Return (errors, warnings). Errors refuse the render. Warnings are recorded."""
+    errors, warnings = [], []
+    claims = {
+        claim.get("id"): claim
+        for claim in ((episode.get("research") or {}).get("claims") or [])
+        if isinstance(claim, dict) and claim.get("id")
+    }
+    unresolved = set()
+    for flag in (episode.get("audit") or {}).get("flagged_claims") or []:
+        if isinstance(flag, dict) and flag.get("claim_id") and not flag.get("resolved"):
+            unresolved.add(flag["claim_id"])
+    for kind, index, item in _cited_blocks(episode):
+        text = str(item.get("text") or "")
+        for cid in item.get("claim_ids") or []:
+            where = f"script.{kind}[{index}]"
+            claim = claims.get(cid)
+            if claim is None:
+                errors.append(f"{where} cites unknown claim {cid}")
                 continue
-            if not str(source.get("title") or "").strip():
-                errors.append(f"claim {cid or index} source missing title")
-            url = str(source.get("url") or "").strip()
-            if classification == "KNOWN" and not (url.startswith("http") and "." in url):
-                errors.append(f"KNOWN claim {cid or index} needs an http(s) source url")
-    audit = episode.get("audit") if isinstance(episode.get("audit"), dict) else None
-    if not isinstance(audit, dict):
-        errors.append("audit must be an object")
-    else:
-        for flag in ("research_approved", "script_approved"):
-            if not isinstance(audit.get(flag), bool):
-                errors.append(f"audit.{flag} must be a boolean")
-    script = episode.get("script") if isinstance(episode.get("script"), dict) else None
-    if not isinstance(script, dict):
-        errors.append("script must be an object")
-    else:
-        if "long_text" not in script or not isinstance(script.get("long_text"), str):
-            errors.append("script.long_text must be a string")
-        shorts = script.get("shorts")
-        paragraphs = script.get("paragraphs") or []
-        if not isinstance(shorts, list):
-            errors.append("script.shorts must be a list")
-            shorts = []
-        if paragraphs and not isinstance(paragraphs, list):
-            errors.append("script.paragraphs must be a list")
-            paragraphs = []
-        if not shorts and not paragraphs and not str(script.get("long_text") or "").strip():
-            errors.append("script needs shorts or paragraphs to render")
-        for label, items in (("shorts", shorts), ("paragraphs", paragraphs)):
-            for index, item in enumerate(items, start=1):
-                if not isinstance(item, dict):
-                    errors.append(f"script.{label}[{index}] must be an object with text and claim_ids")
-                    continue
-                if not str(item.get("text") or "").strip():
-                    errors.append(f"script.{label}[{index}] missing text")
-                ids = item.get("claim_ids")
-                if not isinstance(ids, list) or not ids:
-                    errors.append(f"script.{label}[{index}] needs claim_ids")
-                    continue
-                for cid in ids:
-                    if cid not in claim_ids:
-                        errors.append(f"script.{label}[{index}] references unknown claim {cid}")
-        if str(script.get("long_text") or "").strip() and not paragraphs:
-            errors.append("script.long_text is set but script.paragraphs with claim_ids is missing")
-    creative = episode.get("creative") if isinstance(episode.get("creative"), dict) else None
-    if not isinstance(creative, dict):
-        errors.append("creative must be an object")
-    else:
-        if not isinstance(creative.get("title", ""), str):
-            errors.append("creative.title must be a string")
-        if not isinstance(creative.get("thumbnail_text", ""), str):
-            errors.append("creative.thumbnail_text must be a string")
-        scenes = creative.get("scenes")
-        if not isinstance(scenes, list):
-            errors.append("creative.scenes must be a list")
-        else:
-            for index, scene in enumerate(scenes, start=1):
-                if not isinstance(scene, dict):
-                    errors.append(f"creative.scenes[{index}] must be an object")
-                    continue
-                for field in ("narration", "visual_query", "asset_type"):
-                    if field not in scene:
-                        errors.append(f"creative.scenes[{index}] missing {field}")
-                if "ai_generated" in scene and not isinstance(scene.get("ai_generated"), bool):
-                    errors.append(f"creative.scenes[{index}].ai_generated must be a boolean")
-    if episode.get("production") is not None and not isinstance(episode.get("production"), dict):
-        errors.append("production must be an object")
-    if episode.get("qa") is not None and not isinstance(episode.get("qa"), dict):
-        errors.append("qa must be an object")
-    return errors
+            if cid in unresolved:
+                errors.append(f"{where} cites {cid}, which has an unresolved audit flag")
+            if claim.get("lead_only") is True:
+                errors.append(f"{where} cites {cid}, which is lead_only")
+            classification = claim.get("classification")
+            if classification == "KNOWN" and not claim_has_non_lead_source(claim):
+                errors.append(
+                    f"{where} cites KNOWN claim {cid} with no non-lead source "
+                    "(Wikipedia, Wikidata, YouTube, Reddit, and blogs are leads)")
+            if classification in {"DEBATED", "UNKNOWN"} and not _UNCERTAIN.search(text):
+                warnings.append(
+                    f"{where} cites {classification} claim {cid} without uncertainty language"
+                )
+    return errors, warnings
 
 
 def evidence_gate(episode):
@@ -165,22 +153,25 @@ def evidence_gate(episode):
         raise SystemExit(
             "Refusing to render: audit.research_approved and audit.script_approved "
             "must both be true (evidence gate).")
-
-
-def _claims_by_id(episode):
-    return {claim["id"]: claim for claim in episode["research"]["claims"] if claim.get("id")}
+    errors, warnings = check_citations(episode)
+    if errors:
+        raise SystemExit("Refusing to render: evidence gate failed:\n- " + "\n- ".join(errors))
+    return warnings
 
 
 def _facts_for(episode, claim_ids):
-    claims = _claims_by_id(episode)
-    facts = []
-    sources = []
-    seen = set()
+    claims = {
+        claim["id"]: claim
+        for claim in (episode.get("research") or {}).get("claims") or []
+        if claim.get("id")
+    }
+    facts, sources, seen = [], [], set()
     for cid in claim_ids:
         claim = claims.get(cid)
         if not claim:
             continue
-        source = (claim.get("sources") or [{}])[0]
+        non_lead = [source for source in (claim.get("sources") or []) if not source_is_lead(source)]
+        source = (non_lead or claim.get("sources") or [{}])[0]
         facts.append({
             "text": claim.get("text", ""),
             "classification": claim.get("classification"),
@@ -216,6 +207,19 @@ def _script_dict(episode, text, claim_ids, fmt, rank):
             break
     if not hook:
         hook = text.strip().split(". ")[0][:180]
+    scene_credits = []
+    for scene in scenes:
+        if not isinstance(scene, dict):
+            continue
+        if scene.get("source_url") or scene.get("license"):
+            scene_credits.append({
+                "title": scene.get("visual_query") or "scene",
+                "source_url": scene.get("source_url") or "",
+                "license": scene.get("license") or "",
+                "provider": scene.get("asset_type") or "",
+                "attribution": "",
+                "kind": "scene",
+            })
     return {
         "rank": rank,
         "topic": episode.get("topic", ""),
@@ -228,7 +232,11 @@ def _script_dict(episode, text, claim_ids, fmt, rank):
         "facts_used": facts,
         "needs_research": False,
         "thumbnail_text": creative.get("thumbnail_text") or "",
+        "description": creative.get("description") or "",
+        "ai_disclosure": creative.get("ai_disclosure") or "",
+        "pronunciations": creative.get("pronunciations") or {},
         "scenes": scenes,
+        "scene_credits": scene_credits,
         "contains_synthetic": synthetic,
         "claim_ids": list(claim_ids),
         "episode_id": episode.get("id", ""),
@@ -236,31 +244,32 @@ def _script_dict(episode, text, claim_ids, fmt, rank):
 
 
 def scripts_from_episode(episode):
-    """Build long and short script lists the existing narrate/video stages accept."""
+    """Build long and short script lists the existing narrate/video stages accept.
+
+    Paragraphs carry claim ids for the evidence gate. A long video is rendered
+    only when long_text is non-empty, so a short-only package does not also
+    render a long from those paragraphs.
+    """
     script = episode.get("script") or {}
     creative = episode.get("creative") or {}
-    paragraphs = script.get("paragraphs") or []
     long_scripts = []
-    if paragraphs:
-        text = "\n\n".join(p.get("text", "").strip() for p in paragraphs if p.get("text"))
+    long_text = str(script.get("long_text") or "").strip()
+    if long_text:
         claim_ids = []
-        for paragraph in paragraphs:
+        for paragraph in script.get("paragraphs") or []:
             for cid in paragraph.get("claim_ids") or []:
                 if cid not in claim_ids:
                     claim_ids.append(cid)
-        if text:
-            long_scripts.append(_script_dict(episode, text, claim_ids, "long", 1))
-    elif str(script.get("long_text") or "").strip():
-        long_scripts.append(_script_dict(
-            episode, script["long_text"], [], "long", 1))
+        long_scripts.append(_script_dict(episode, long_text, claim_ids, "long", 1))
     short_scripts = []
     for index, short in enumerate(script.get("shorts") or [], start=1):
         short_scripts.append(_script_dict(
             episode, short.get("text", ""), short.get("claim_ids") or [], "short", index))
-    # Title/thumbnail from creative win even if a scene narration was used as the hook.
     for item in long_scripts + short_scripts:
         if creative.get("title"):
             item["title"] = creative["title"]
+        if creative.get("thumbnail_text"):
+            item["thumbnail_text"] = creative["thumbnail_text"]
     return long_scripts, short_scripts
 
 
@@ -272,10 +281,10 @@ def load_episode_package(path):
             episode = json.load(fh)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"Refusing to render: could not read {episode_path}: {exc}") from exc
-    errors = validate_episode(episode)
+    errors = schema_errors(episode)
     if errors:
         raise SystemExit("Refusing to render: episode package is invalid:\n- " + "\n- ".join(errors))
-    evidence_gate(episode)
+    warnings = evidence_gate(episode)
     long_scripts, short_scripts = scripts_from_episode(episode)
     if not long_scripts and not short_scripts:
         raise SystemExit("Refusing to render: episode has no narration to render.")
@@ -285,22 +294,38 @@ def load_episode_package(path):
         "directory": directory,
         "long_scripts": long_scripts,
         "short_scripts": short_scripts,
+        "evidence_warnings": warnings,
     }
 
 
-def update_episode(state, status=None, production=None, qa=None):
-    """Write status, production, and qa back into episode.json. Other fields stay."""
+def actions_run_url():
+    """GitHub Actions run URL, or None outside Actions."""
+    server = (os.environ.get("GITHUB_SERVER_URL") or "").rstrip("/")
+    repo = os.environ.get("GITHUB_REPOSITORY") or ""
+    run_id = os.environ.get("GITHUB_RUN_ID") or ""
+    if server and repo and run_id:
+        return f"{server}/{repo}/actions/runs/{run_id}"
+    return None
+
+
+def update_episode(state, status, production, note):
+    """Write production status and append history. Never touches qa."""
     episode = state["episode"]
-    if status:
-        episode["status"] = status
-    if production:
-        block = dict(episode.get("production") or {})
-        block.update(production)
-        episode["production"] = block
-    if qa is not None:
-        episode["qa"] = qa
-    path = state["path"]
-    with open(path, "w", encoding="utf-8") as fh:
+    episode["status"] = status
+    block = dict(episode.get("production") or {})
+    block.update(production)
+    episode["production"] = block
+    history = list(episode.get("history") or [])
+    history.append({
+        "stage": "production",
+        "agent": "pipeline",
+        "by": "pipeline",
+        "status": status,
+        "at": datetime.now(timezone.utc).isoformat(),
+        "note": note,
+    })
+    episode["history"] = history
+    with open(state["path"], "w", encoding="utf-8") as fh:
         json.dump(episode, fh, indent=2)
         fh.write("\n")
     return episode

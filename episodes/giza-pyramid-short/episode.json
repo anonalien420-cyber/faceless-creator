@@ -1,0 +1,119 @@
+{
+  "id": "giza-pyramid-short",
+  "topic": "The Great Pyramid of Giza",
+  "status": "script_approved",
+  "research": {
+    "summary": "TEST FIXTURE. Two KNOWN claims, each with a non-lead source. Not for publishing.",
+    "claims": [
+      {
+        "id": "C001",
+        "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+        "classification": "KNOWN",
+        "lead_only": false,
+        "sources": [
+          {
+            "title": "The Harbor of Khufu on the Red Sea Coast at Wadi al-Jarf, Egypt",
+            "url": "https://doi.org/10.5615/neareastarch.77.1.0004",
+            "publisher": "Near Eastern Archaeology",
+            "type": "scholarly",
+            "locator": "77.1 (2014): 4-14",
+            "excerpt": "The Harbor of Khufu on the Red Sea Coast at Wadi al-Jarf, Egypt."
+          }
+        ]
+      },
+      {
+        "id": "C002",
+        "text": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+        "classification": "KNOWN",
+        "lead_only": false,
+        "sources": [
+          {
+            "title": "Memphis and its Necropolis – the Pyramid Fields from Giza to Dahshur",
+            "url": "https://whc.unesco.org/en/list/86/",
+            "publisher": "UNESCO World Heritage Centre",
+            "type": "government",
+            "locator": "World Heritage List 86"
+          }
+        ]
+      }
+    ]
+  },
+  "audit": {
+    "research_approved": true,
+    "research_notes": "TEST FIXTURE. Scholarly and UNESCO sources, not Wikipedia alone.",
+    "script_approved": true,
+    "script_notes": "TEST FIXTURE. Short cites only C001 and C002.",
+    "flagged_claims": []
+  },
+  "script": {
+    "long_text": "",
+    "paragraphs": [
+      {
+        "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+        "claim_ids": ["C001"]
+      },
+      {
+        "text": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+        "claim_ids": ["C002"]
+      }
+    ],
+    "shorts": [
+      {
+        "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza. UNESCO lists that pyramid field, from Giza to Dahshur, as a World Heritage site. Those two points are the ones this short cites.",
+        "claim_ids": ["C001", "C002"]
+      }
+    ],
+    "word_count": 42
+  },
+  "creative": {
+    "title": "The Great Pyramid of Giza",
+    "thumbnail_text": "Great Pyramid of Giza",
+    "description": "A short test fixture on Khufu's pyramid. Sources: Tallet and Marouard, Near Eastern Archaeology (2014), and the UNESCO World Heritage listing for Memphis and its necropolis.",
+    "scenes": [
+      {
+        "narration": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+        "visual_query": "Great Pyramid of Giza",
+        "asset_type": "archival",
+        "ai_generated": false,
+        "source_url": "https://commons.wikimedia.org/wiki/File:Pyramid_of_Cheops_-_side.jpg",
+        "license": "CC BY-SA 3.0"
+      },
+      {
+        "narration": "UNESCO lists that pyramid field, from Giza to Dahshur, as a World Heritage site.",
+        "visual_query": "Giza pyramid complex",
+        "asset_type": "archival",
+        "ai_generated": false,
+        "source_url": "https://commons.wikimedia.org/wiki/File:All_Gizah_Pyramids.jpg",
+        "license": "CC BY-SA 4.0"
+      }
+    ],
+    "narration_style": "calm documentary",
+    "pronunciations": {
+      "Khufu": "Koofoo",
+      "Giza": "Geezah"
+    },
+    "ai_disclosure": ""
+  },
+  "production": {
+    "status": "not_started",
+    "run_url": null,
+    "mp4_path": null,
+    "thumbnail_path": null,
+    "artifact_name": null,
+    "error": null
+  },
+  "qa": {
+    "status": "not_started",
+    "checks": [],
+    "notes": "QA is owned by the Orchestrator. The pipeline does not write this object."
+  },
+  "history": [
+    {
+      "stage": "script",
+      "agent": "fixture",
+      "status": "script_approved",
+      "at": "2026-12-09T00:00:00+00:00",
+      "note": "TEST FIXTURE. Not for publishing. No approval.json, so upload stays off."
+    }
+  ]
+}

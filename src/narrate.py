@@ -354,10 +354,10 @@ def main(argv=None):
 
     config = load_config(args.config)
     try:
-        from src.pronounce import apply_lexicon, load_lexicon, restore_display_words
+        from src.pronounce import apply_lexicon, load_lexicon, merge_lexicon, restore_display_words
     except ImportError:
-        from pronounce import apply_lexicon, load_lexicon, restore_display_words
-    lexicon = load_lexicon(config.get("pronunciation_lexicon") or "data/pronunciations.yaml")
+        from pronounce import apply_lexicon, load_lexicon, merge_lexicon, restore_display_words
+    base_lexicon = load_lexicon(config.get("pronunciation_lexicon") or "data/pronunciations.yaml")
     voice = args.voice or config.get("narrator_voice", "en-US-ChristopherNeural")
     # Multi-language: when the channel language is not English and no
     # explicit --voice was passed, use that language's free neural voice
@@ -386,6 +386,7 @@ def main(argv=None):
     for script in scripts:
         output = os.path.join(args.outdir, f"{script['rank']:02d}-{slug(script['topic'])}.mp3")
         plain = humanize_text(script["text"], pause_ms=pause_ms)
+        lexicon = merge_lexicon(base_lexicon, script.get("pronunciations") or {})
         spoken = apply_lexicon(plain, lexicon)
         # Cache: skip re-TTS when the script text + voice settings are
         # unchanged (the timings sidecar is cached alongside the audio).

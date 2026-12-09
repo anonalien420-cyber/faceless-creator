@@ -52,6 +52,20 @@ def _load_lexicon_fallback(path):
     return entries
 
 
+def merge_lexicon(entries, override):
+    """Overlay creative.pronunciations onto the file lexicon. Override wins."""
+    extra = []
+    for term, say in (override or {}).items():
+        term, say = str(term).strip(), str(say).strip()
+        if term and say and " " not in say:
+            extra.append((term, say))
+    replaced = {term.lower() for term, _say in extra}
+    merged = [(term, say) for term, say in (entries or []) if term.lower() not in replaced]
+    merged.extend(extra)
+    merged.sort(key=lambda pair: len(pair[0]), reverse=True)
+    return merged
+
+
 def apply_lexicon(text, entries):
     """Replace whole-word lexicon hits with their spoken form.
 

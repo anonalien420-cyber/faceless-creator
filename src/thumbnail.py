@@ -152,9 +152,20 @@ def fallback_line(topic):
     return " ".join(words[:3]) + "?"
 
 
+_EDGE_STOP = {
+    "the", "a", "an", "and", "or", "of", "to", "for", "in", "on", "at", "by",
+    "with", "from", "into", "over",
+}
+
+
 def _line_from(text, limit=4):
-    words = re.findall(r"[A-Za-z0-9']+", text or "")
-    return " ".join(words[:limit])
+    """Up to `limit` words, without a leading or trailing stopword."""
+    words = re.findall(r"[A-Za-z0-9']+", text or "")[:limit]
+    while words and words[-1].lower() in _EDGE_STOP:
+        words.pop()
+    while words and words[0].lower() in _EDGE_STOP:
+        words.pop(0)
+    return " ".join(words)
 
 
 def curiosity_lines(topic, script_text, n_items=None, title="", hook=""):

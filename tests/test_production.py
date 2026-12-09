@@ -347,9 +347,9 @@ class ConfigValidationTests(unittest.TestCase):
         shipped = config.load_config("config.yaml")
         self.assertEqual(config.validate_config(shipped), [])
         self.assertEqual(shipped["script_style"], "narrative")
-        # Shipped config leaves the gate off so the daily run finishes.
-        # It stays configurable: true in config, or --review-scripts.
-        self.assertFalse(shipped["script_review_required"])
+        # Shipped config requires a script review. CI passes
+        # --skip-script-review; --episode uses the audit gate instead.
+        self.assertTrue(shipped["script_review_required"])
 
     def test_nested_brand_parses_in_fallback(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as fh:

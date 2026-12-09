@@ -379,8 +379,11 @@ def upload_outputs(log, outputs, niche, config, args, seo_entries=None, long_tit
         credit_text = description_credits()
         if credit_text and credit_text not in description:
             description += "\n\n" + credit_text
-        if script.get("contains_synthetic") and SYNTHETIC_DISCLOSURE not in description:
-            description += "\n\n" + SYNTHETIC_DISCLOSURE
+        if script.get("description"):
+            description = script["description"].strip() + "\n\n" + description
+        disclosure = script.get("ai_disclosure") or SYNTHETIC_DISCLOSURE
+        if script.get("contains_synthetic") and disclosure and disclosure not in description:
+            description += "\n\n" + disclosure
         cmd = [sys.executable, "-m", "src.upload", "--video", video,
                "--title", title, "--description", description,
                "--niche", niche, "--topic", script["topic"], "--format", fmt]
@@ -782,18 +785,18 @@ def main(argv=None):
     except SystemExit:
         log["status"] = "FAILED"
         write_log(log)
-        _write_episode_result(episode_state, status="failed", outputs=all_outputs, qa_reports=all_qa)
+        _write_episode_result(episode_state, status="production_failed", outputs=all_outputs, qa_reports=all_qa)
         raise
     except Exception:
         # Unexpected errors (KeyError, FileNotFoundError, ...) must also
         # leave a FAILED log, not a stale "ok" one from a previous run.
         log["status"] = "FAILED"
         write_log(log)
-        _write_episode_result(episode_state, status="failed", outputs=all_outputs, qa_reports=all_qa)
+        _write_episode_result(episode_state, status="production_failed", outputs=all_outputs, qa_reports=all_qa)
         raise
     log["status"] = "ok"
     log["finished_at"] = datetime.now(timezone.utc).isoformat()
-    _write_episode_result(episode_state, status="rendered", outputs=all_outputs, qa_reports=all_qa)
+    _write_episode_result(episode_state, status="production_done", outputs=all_outputs, qa_reports=all_qa)
     if args.resume_reviewed and os.path.exists(SCRIPT_REVIEW_STATE):
         pending_review["status"] = "completed"
         pending_review["completed_at"] = log["finished_at"]
@@ -816,47 +819,52 @@ def main(argv=None):
 
 
 def _write_episode_result(episode_state, status, outputs, qa_reports):
-    """Write production paths and QA status back into episode.json."""
+    """Write production status back into episode.json. Does not touch qa."""
     if not episode_state:
         return
     try:
-        from src.episode import update_episode
+        from src.episode import actions_run_url, update_episode
     except ImportError:
-        from episode import update_episode
-    videos = []
+        from episode import actions_run_url, update_episode
+    mp4_path = None
     for item in outputs or []:
-        videos.append({
-            "format": item.get("format"),
-            "path": item.get("video"),
-            "narration": item.get("narration"),
-            "qa_report": item.get("qa_report"),
-            "title": item.get("upload_title") or item.get("script", {}).get("title", ""),
-            "contains_synthetic": bool(item.get("script", {}).get("contains_synthetic")),
-        })
-    thumbs = []
-    thumb_path = "data/thumbnails.json"
-    if os.path.exists(thumb_path):
+        if item.get("video"):
+            mp4_path = item["video"]
+            break
+    thumbnail_path = None
+    thumb_file = "data/thumbnails.json"
+    if os.path.exists(thumb_file):
         try:
-            with open(thumb_path, encoding="utf-8") as fh:
+            with open(thumb_file, encoding="utf-8") as fh:
                 thumb_map = json.load(fh)
             for group in thumb_map.values():
                 for thumb in group or []:
                     if isinstance(thumb, dict) and thumb.get("path"):
-                        thumbs.append({"path": thumb["path"], "text": thumb.get("text", ""),
-                                       "variant": thumb.get("variant", "")})
+                        thumbnail_path = thumb["path"]
+                        break
+                if thumbnail_path:
+                    break
         except (OSError, ValueError):
-            thumbs = []
+            thumbnail_path = None
+    ok = status == "production_done"
+    warnings = episode_state.get("evidence_warnings") or []
+    note = "Render finished." if ok else "Render failed before a finished package."
+    if warnings:
+        note = note + " " + " ".join(warnings)
     update_episode(
         episode_state,
-        status=status,
+        status="production_done" if ok else "production_failed",
         production={
-            "rendered_at": datetime.now(timezone.utc).isoformat(),
-            "videos": videos,
-            "thumbnails": thumbs,
-            "credits": "data/credits.md" if os.path.exists("data/credits.md") else "",
-            "run_log": "data/run_log.json",
+            "status": "done" if ok else "failed",
+            "run_url": actions_run_url(),
+            "mp4_path": mp4_path,
+            "thumbnail_path": thumbnail_path,
+            "artifact_name": "faceless-videos" if os.environ.get("GITHUB_ACTIONS") else None,
+            "error": None if ok else "pipeline failed",
+            "render_qa": list(qa_reports or []),
+            "notes": " ".join(warnings),
         },
-        qa={"reports": qa_reports or [], "passed": status == "rendered"},
+        note=note,
     )
 
 

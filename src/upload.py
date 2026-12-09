@@ -24,6 +24,7 @@ Never run this in CI without explicitly setting UPLOAD_ENABLED=true.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -60,30 +61,45 @@ def plan(video, title, description, privacy, publish_at=None, category_id="27",
     return out
 
 
-def human_approval_path(episode_dir=""):
-    """approval.json next to an episode package, else data/approval.json."""
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def approval_path_for(episode_dir=""):
+    """approval.json beside the episode, or data/approval.json when not an episode.
+
+    An episode path that points at episode.json uses that file's directory.
+    Episode uploads never fall back to data/approval.json.
+    """
     if episode_dir:
-        return os.path.join(episode_dir, "approval.json")
+        try:
+            from src.episode import episode_directory
+        except ImportError:
+            from episode import episode_directory
+        return os.path.join(episode_directory(episode_dir), "approval.json")
     return os.environ.get("APPROVAL_FILE", "data/approval.json")
 
 
-def assert_upload_permitted(episode_dir=""):
-    """Refuse unless UPLOAD_ENABLED=true AND a human approval file exists.
+def assert_upload_permitted(episode_dir="", video_path=""):
+    """Refuse unless UPLOAD_ENABLED=true AND this exact MP4 is approved.
 
-    Dry-runs do not call this. The approval file is a human's explicit
-    yes for that episode (`{"approved": true}`). Missing either gate
-    keeps the upload off.
+    Episode uploads also re-check both audit flags and require approval.json
+    to name the episode_id and the sha256 of this file. There is no fallback
+    to data/approval.json in that mode.
     """
     if os.environ.get("UPLOAD_ENABLED", "") != "true":
         raise SystemExit(
             "Refusing to upload: UPLOAD_ENABLED is not 'true'. "
             "Use --dry-run, or set UPLOAD_ENABLED=true explicitly.")
-    path = human_approval_path(episode_dir)
+    path = approval_path_for(episode_dir)
     if not os.path.exists(path):
         raise SystemExit(
             f"Refusing to upload: human approval file {path} is missing. "
-            "Write {\"approved\": true} after a person reviews the episode. "
-            "Uploads stay off without it.")
+            "It must set approved=true, episode_id, and mp4_sha256 of this file.")
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -91,6 +107,32 @@ def assert_upload_permitted(episode_dir=""):
         raise SystemExit(f"Refusing to upload: could not read {path}: {exc}") from exc
     if not isinstance(data, dict) or data.get("approved") is not True:
         raise SystemExit(f"Refusing to upload: {path} does not set approved=true.")
+    if not video_path or not os.path.exists(video_path):
+        raise SystemExit("Refusing to upload: the MP4 to approve is missing.")
+    digest = file_sha256(video_path)
+    if data.get("mp4_sha256") != digest:
+        raise SystemExit(
+            f"Refusing to upload: approval mp4_sha256 does not match {video_path}.")
+    if episode_dir:
+        try:
+            from src.episode import episode_directory, resolve_episode_path
+        except ImportError:
+            from episode import episode_directory, resolve_episode_path
+        episode_path, _directory = resolve_episode_path(episode_directory(episode_dir))
+        try:
+            with open(episode_path, encoding="utf-8") as fh:
+                episode = json.load(fh)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"Refusing to upload: could not read {episode_path}: {exc}") from exc
+        audit = episode.get("audit") or {}
+        if audit.get("research_approved") is not True or audit.get("script_approved") is not True:
+            raise SystemExit(
+                "Refusing to upload: audit.research_approved and audit.script_approved "
+                "must both still be true.")
+        if data.get("episode_id") != episode.get("id"):
+            raise SystemExit(
+                f"Refusing to upload: approval episode_id {data.get('episode_id')!r} "
+                f"does not match episode {episode.get('id')!r}.")
     return data
 
 
@@ -350,7 +392,7 @@ def main(argv=None):
                               language=language, localizations=localizations,
                               contains_synthetic=args.contains_synthetic), indent=2))
         return 0
-    assert_upload_permitted(args.episode_dir)
+    assert_upload_permitted(args.episode_dir, video_path=args.video)
     tags = [t.strip() for t in args.tags.split(",") if t.strip()] or None
     upload(args.video, args.title, args.description, privacy,
            publish_at=publish_at, tags=tags, category_id=category_id,

@@ -790,6 +790,19 @@ def _persist_credits(output, accepted, script):
     synthetic = bool(script.get("contains_synthetic") or script.get("ai_generated")
                      or any(isinstance(s, dict) and s.get("ai_generated")
                             for s in (script.get("scenes") or [])))
+    for credit in script.get("scene_credits") or []:
+        if isinstance(credit, dict) and (credit.get("source_url") or credit.get("license")):
+            assets.append({
+                "title": credit.get("title") or "scene",
+                "file": "",
+                "source_url": credit.get("source_url") or "",
+                "license": credit.get("license") or "",
+                "license_url": "",
+                "attribution": credit.get("attribution") or "",
+                "provider": credit.get("provider") or "scene",
+                "video": output,
+                "kind": "scene",
+            })
     if not assets:
         assets.append({
             "title": "Animated gradient fallback",
@@ -905,9 +918,10 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     synthetic = bool(script.get("contains_synthetic") or script.get("ai_generated")
                      or any(isinstance(s, dict) and s.get("ai_generated") for s in scenes))
     if synthetic:
+        disclosure_text = (script.get("ai_disclosure")
+                           or "AI-generated visual — not archival footage").replace("\n", " ")[:110]
         disclosure = _drawtext_path(_write_drawtext_file(
-            drawtext_dir, "ai_disclosure",
-            "AI-generated visual — not archival footage"))
+            drawtext_dir, "ai_disclosure", disclosure_text))
         overlay.append(
             f"drawtext=textfile={disclosure}:expansion=none:font={bfont}:"
             f"fontsize={max(18, fontsize // 3)}:fontcolor={btext}:borderw=2:"

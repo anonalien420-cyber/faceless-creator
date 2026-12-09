@@ -218,10 +218,12 @@ research_enabled: true
 # Default script style: source-led suspense, staged evidence, factual payoff,
 # and a closing tease. Switch to general or history_mystery to override.
 script_style: narrative
-# Script review gate is OFF: the daily pipeline runs end to end
-# (scripts -> narration -> render -> QA) with no pre-narration stop.
-# Manual review is still available with: python -m src.run --review-scripts
-script_review_required: false
+# Script review gate is ON for a normal local run. Two explicit bypasses:
+# - CI (daily.yml) passes --skip-script-review when it is not rendering
+#   an approved episode package.
+# - `python -m src.run --episode <dir>` skips this checkpoint because the
+#   package audit flags are the gate (both must be true).
+script_review_required: true
 research_language: "en"
 research_llm_tier: "template"
 topic_memory: true

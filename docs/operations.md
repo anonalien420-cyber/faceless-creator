@@ -25,15 +25,31 @@ the claim tiers + sources to verify. **Review it before the peak window.**
 QA catches technical mistakes only; factual/taste mistakes need human eyes.
 
 ## Episode handoff
+Two ways to render an approved package. Both write `episode.json` back in
+place and leave `qa` untouched (the Orchestrator owns QA). Production
+fields written back are `status`, `mp4_path`, `thumbnail_path`, `run_url`,
+and `artifact_name`, plus a history entry.
+
+Local, on the operator's machine (the episode does not have to be in git):
+
 ```bash
-python -m src.run --episode fixtures/giza-pyramid-short
+python -m src.run --episode /absolute/path/to/episode_dir
 ```
-`--episode` renders an approved package (`episode.json`) instead of
-auto-trends. The run refuses to render unless `audit.research_approved`
-and `audit.script_approved` are both true. Outputs and status are written
-back into that `episode.json`. Schema: `schemas/episode.schema.json`.
-The daily workflow accepts the same path as a `workflow_dispatch` input
-named `episode`. Upload still needs `approval.json` in that directory.
+
+Actions: put the package at `episodes/<id>/` on a non-main branch and
+dispatch the daily workflow with input `episode` set to that path, for
+example `episodes/giza-pyramid-short`. The workflow checks that branch
+out, renders, and uploads the updated `episode.json` and `data/credits.md`
+with the videos. `run_url` is filled from `GITHUB_SERVER_URL`,
+`GITHUB_REPOSITORY`, and `GITHUB_RUN_ID`.
+
+The run refuses unless `audit.research_approved` and `audit.script_approved`
+are both true, and unless cited claims pass the evidence gate (no
+`lead_only` claim, no unresolved `flagged_claims`, no unknown id, and a
+KNOWN claim needs a non-lead source). Schema: `schemas/episode.schema.json`.
+Upload still needs `<episode dir>/approval.json` with `approved`,
+`episode_id`, and `mp4_sha256` of that exact MP4. There is no fallback to
+`data/approval.json` for an episode upload.
 
 ## Weekly self-review
 ```bash

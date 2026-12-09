@@ -107,11 +107,12 @@ The first command generates scripts and stops before narration, video
 rendering, QA, or upload. The second treats your edit as approval, checks
 the script metadata and sources, then continues. If checks fail, it stops
 before narration and explains what needs attention. The shipped
-`config.yaml` sets `script_review_required: false`, so an ordinary
-`python -m src.run` renders end to end. Set `script_review_required: true`
-to make that checkpoint the default, or pass `--review-scripts` for one
-run. `--skip-script-review` overrides a true config for one run. Narrator
-voice and pacing still come from `config.yaml`.
+`config.yaml` sets `script_review_required: true`, so an ordinary
+`python -m src.run` stops after the scripts. Two bypasses are explicit:
+`--skip-script-review` (the daily GitHub Actions workflow passes this when
+it is not rendering an episode package), and `--episode`, which skips the
+checkpoint because the package audit flags are the gate. Narrator voice
+and pacing still come from `config.yaml`.
 
 The demo example file is clearly marked EXAMPLE — its titles and any
 figures are placeholders, not real stats. Replace it with
@@ -249,10 +250,9 @@ Why both formats:
 A full run (`src/run.py`) handles both formats: trends run once for the
 chosen niche, the #1 topic becomes the long-form script, #2 and #3 become
 Shorts, and every output goes through the same narrator/music pipeline
-and QA gate. The shipped config does not pause for script review
-(`script_review_required: false`). Pass `--review-scripts` when you want
-that checkpoint, or `--episode <dir>` to render an already approved
-package instead of auto-trends. **Traction is not guaranteed**
+and QA gate. The shipped config pauses for script review
+(`script_review_required: true`) unless you pass `--skip-script-review`
+or `--episode`. **Traction is not guaranteed**
 — cadence and quality help, but no schedule promises views.
 
 ## Peak-time publishing
