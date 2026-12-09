@@ -152,8 +152,9 @@ def reset_for_tests() -> None:
 def _register_builtin_workflows() -> None:
     register_workflow(
         "documentary", ("intake", "research", "archive", "evidence", "timeline",
-                        "script", "creative", "visuals", "narration", "edit_sound",
-                        "packaging", "qc", "publish_prep"),
+                        "script", "script_review", "creative", "visuals",
+                        "narration", "edit_sound", "packaging", "qc",
+                        "publish_prep"),
         "Full documentary production: research through human approval.")
     register_workflow(
         "discovery", ("intake", "trend_scout", "research", "archive", "evidence",

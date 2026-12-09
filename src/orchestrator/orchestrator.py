@@ -235,8 +235,9 @@ class MasterOrchestrator:
             self.project.set_status("awaiting_human")
             self.project.save()
             return True
-        if stage in ("script", "creative", "visuals", "narration", "edit_sound",
-                     "packaging", "qc") and self._ledger_blocks():
+        if stage in ("script", "script_review", "creative", "visuals",
+                     "narration", "edit_sound", "packaging", "qc") \
+                and self._ledger_blocks():
             blocker = {
                 "stage": stage,
                 "reason": "gated evidence claims await a human decision",
@@ -603,6 +604,13 @@ class MasterOrchestrator:
         elif stage == "script":
             payload = {"claims": context.get("claims") or [],
                        "timeline": context.get("timeline") or []}
+        elif stage == "script_review":
+            # Pass 2 of the Evidence Auditor: the script plus the ledger it came
+            # from, so every sentence can be traced back to an approved claim.
+            payload = {"script": context.get("script") or {},
+                       "claims": context.get("claims") or [],
+                       "new_claims": (context.get("script") or {}).get(
+                           "new_claims") or []}
         elif stage == "creative":
             payload = {"script": context.get("script") or {},
                        "scenes": context.get("scenes") or []}
@@ -689,6 +697,17 @@ class MasterOrchestrator:
             self.project.update_context(script=outputs.get("script") or {},
                                         scenes=outputs.get("scenes") or [],
                                         claims=outputs.get("claims") or [])
+        elif stage == "script_review":
+            # The review may accept script-submitted claims: keep both the
+            # review report and the refreshed ledger view in the context.
+            self.project.update_context(
+                script_review=outputs.get("script_review") or {})
+            ledger = self._ledger()
+            if ledger is not None:
+                self.project.update_context(claims=[
+                    {"id": c["id"], "text": c["text"], "tier": c["tier"],
+                     "status": c["status"], "source": c.get("source")}
+                    for c in ledger.claims])
         elif stage == "creative":
             self.project.update_context(creative=outputs.get("creative") or {})
         elif stage == "visuals":

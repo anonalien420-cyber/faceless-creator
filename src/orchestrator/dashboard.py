@@ -18,21 +18,32 @@ from src.orchestrator.stages import STAGE_SPECS
 
 def _agent_rows(project) -> list[dict]:
     snapshot = project.snapshot()
+    spec_owner_stages: dict[str, list[str]] = {}
+    for stage_id, stage_spec in STAGE_SPECS.items():
+        spec_owner_stages.setdefault(stage_spec.agent, []).append(stage_id)
     stage_rows = {row["id"]: row for row in snapshot["stages"]}
     rows = []
     seen = set()
     for stage in [s for s in STAGES if stage_rows[s].get("in_workflow", True)]:
         spec = STAGE_SPECS[stage]
         name = spec.agent
-        if name in seen or name == "master_orchestrator":
+        if name == "master_orchestrator":
             continue
-        seen.add(name)
+        # An agent with more than one stage (the Evidence Auditor's two review
+        # passes) gets one row per pass, so a human can see which pass is open.
+        key = (name, stage) if len(spec_owner_stages.get(name, ())) > 1 else name
+        if key in seen:
+            continue
+        seen.add(key)
         row = stage_rows[stage]
         status = {"running": "working", "done": "done", "pending": "idle",
                   "needs_human": "blocked", "failed": "failed",
                   "skipped": "idle"}.get(row["status"], "idle")
         rows.append({
-            "name": name, "label": agent_label(name), "stage": stage,
+            "name": name,
+            "label": (agent_label(name)
+                      + (" (script review)" if stage == "script_review" else "")),
+            "stage": stage,
             "stage_label": spec.label, "role": spec.description,
             "status": status, "assignment": row["summary"] if status == "working" else "",
             "last_summary": row["summary"], "attempts": row["attempts"],

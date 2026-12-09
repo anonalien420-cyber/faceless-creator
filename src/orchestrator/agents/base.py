@@ -120,9 +120,11 @@ class Agent:
             errors=[make_error(code, message, recoverable=recoverable,
                                stage=task["stage"], detail=detail, hint=hint)])
 
-    def needs_human(self, task, code, message, *, hint="", warnings=None) -> dict:
+    def needs_human(self, task, code, message, *, hint="", warnings=None,
+                    outputs=None) -> dict:
         return make_result(
             task, "needs_human", summary=message, warnings=warnings or [],
+            outputs=outputs,
             errors=[make_error(code, message, recoverable=False,
                                stage=task["stage"], hint=hint)])
 

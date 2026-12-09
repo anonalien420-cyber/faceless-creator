@@ -526,7 +526,8 @@ def main(argv=None) -> int:
     parser.add_argument("command", nargs="?",
                         choices=["doctor", "start", "sim", "discover", "topics",
                                  "status", "resume", "pause", "cancel", "approve",
-                                 "approve-production", "list", "dashboard", "tick"],
+                                 "approve-production", "list", "dashboard", "tick",
+                                 "produce"],
                         help="orchestrator command")
     parser.add_argument("--project", default="", help="project id")
     parser.add_argument("--project-id", default="", help="explicit new project id")
@@ -541,6 +542,9 @@ def main(argv=None) -> int:
     parser.add_argument("--stop-after", default="", help="stop after this stage")
     parser.add_argument("--max-stages", type=int, default=None)
     parser.add_argument("--format", default="", choices=["", "short", "long"])
+    parser.add_argument("--run", action="store_true",
+                        help="produce: actually start the pipeline (default is a "
+                             "dry run that only shows the command)")
     parser.add_argument("--claim", default="")
     parser.add_argument("--decision", default="approved",
                         choices=["approved", "rejected", "needs_more_evidence"])
@@ -591,8 +595,34 @@ def main(argv=None) -> int:
         "list": cmd_list,
         "dashboard": cmd_dashboard,
         "tick": cmd_tick,
+        "produce": cmd_produce,
     }
     return handlers[args.command](args)
+
+
+def cmd_produce(args) -> int:
+    """Trigger and monitor the EXISTING pipeline (P4 — one production path)."""
+    from src.orchestrator import production
+    root = args.root or "."
+    if args.run:
+        record = production.trigger(root, config_path=args.config, dry_run=False)
+        print(f"pipeline exited {record['returncode']}")
+        if record.get("stderr_tail"):
+            print(record["stderr_tail"][-800:])
+    else:
+        record = production.trigger(root, config_path=args.config)
+        print("dry run — command that would run:")
+        print("  " + " ".join(record["command"]))
+        print(f"  (cwd {record['cwd']})")
+    status = production.write_status(root)
+    print(f"\nsteps recorded: {status['steps_run']} "
+          f"(failed: {len(status['failed_steps'])})")
+    print(f"videos on disk: {status['videos']}")
+    print(f"retention: {'OK' if status['retention_ok'] else 'FAILED'}")
+    for problem in status["retention_problems"]:
+        print(f"  ! {problem}")
+    print("status written to data/production_status.json")
+    return 0 if status["retention_ok"] or not args.run else 1
 
 
 def _sim_args(args):

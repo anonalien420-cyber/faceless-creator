@@ -27,6 +27,7 @@ Design rules:
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -200,9 +201,86 @@ def met_museum(topic: str, limit: int = 4) -> list[dict]:
     return out
 
 
+@register("europeana")
+def europeana(topic: str, limit: int = 6) -> list[dict]:
+    """Europeana cultural-heritage records (free; key raises limits).
+
+    Without `EUROPEANA_API_KEY` the public `search.json` endpoint still answers
+    for limited use, so this works at $0. Records are LEADS: Europeana
+    metadata is contributed by institutions and may itself be incomplete or
+    wrong, so it can point at a primary source but cannot alone establish a
+    KNOWN fact.
+    """
+    key = os.environ.get("EUROPEANA_API_KEY", "")
+    query = urllib.parse.urlencode({
+        "wskey": key, "query": topic, "rows": int(limit), "profile": "standard",
+    } if key else {"query": topic, "rows": int(limit), "profile": "standard"})
+    data = fetch_json(f"https://api.europeana.eu/record/v2/search.json?{query}")
+    out = []
+    for item in (data.get("items") or [])[:int(limit)]:
+        title = (item.get("title") or [""])
+        title = title[0] if isinstance(title, list) and title else str(title or "")
+        out.append(_record(
+            provider="europeana", record_type="cultural_heritage_lead",
+            title=title,
+            url=item.get("guid") or (item.get("edmIsShownAt") or [""])[0]
+            if isinstance(item.get("edmIsShownAt"), list) else item.get("guid", ""),
+            description=(item.get("dcDescription") or [""])[0]
+            if isinstance(item.get("dcDescription"), list)
+            else str(item.get("dcDescription") or ""),
+            date=(item.get("year") or [""])[0] if isinstance(
+                item.get("year"), list) else str(item.get("year") or ""),
+            identifier=str(item.get("id", "")),
+            collection=str((item.get("dataProvider") or [""])[0]
+                           if isinstance(item.get("dataProvider"), list)
+                           else item.get("dataProvider") or "")))
+        out[-1]["lead_only"] = True
+        out[-1]["lead_reason"] = ("institutional metadata: a lead, not "
+                                  "independent verification")
+    return out
+
+
+@register("wikimedia_commons")
+def wikimedia_commons(topic: str, limit: int = 6) -> list[dict]:
+    """Wikimedia Commons file records (free, no key).
+
+    **Leads only.** Commons descriptions are community-written and are
+    explicitly NOT usable as sole evidence for a KNOWN claim (P5 rule); the
+    record is marked `lead_only=True` so the Evidence Auditor can enforce
+    that downstream. The file page URL is the citation target.
+    """
+    query = urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search",
+        "gsrsearch": f"filetype:bitmap {topic}", "gsrlimit": int(limit),
+        "gsrnamespace": 6, "prop": "imageinfo",
+        "iiprop": "url|extmetadata", "iiurlwidth": 640,
+    })
+    data = fetch_json(f"https://commons.wikimedia.org/w/api.php?{query}")
+    pages = ((data.get("query") or {}).get("pages") or {})
+    out = []
+    for page in list(pages.values())[:int(limit)]:
+        info = (page.get("imageinfo") or [{}])[0]
+        meta = info.get("extmetadata") or {}
+        out.append(_record(
+            provider="wikimedia_commons", record_type="commons_file_lead",
+            title=meta.get("ObjectName", {}).get("value")
+            or page.get("title", ""),
+            url=info.get("descriptionurl", ""),
+            description=meta.get("ImageDescription", {}).get("value", ""),
+            date=meta.get("DateTimeOriginal", {}).get("value", ""),
+            identifier=str(page.get("pageid", "")),
+            collection="Wikimedia Commons"))
+        out[-1]["lead_only"] = True
+        out[-1]["lead_reason"] = ("community-written Commons description: a "
+                                  "research lead, never sole KNOWN evidence")
+    return out
+
+
 # Providers this module can query, in the order the Research Agent tries them.
+# Wikipedia/Wikidata live in src/research.py and are also leads-only.
 DEFAULT_PROVIDERS: tuple[str, ...] = ("openalex", "crossref", "internet_archive",
-                                     "met_museum", "smithsonian")
+                                     "met_museum", "smithsonian", "europeana",
+                                     "wikimedia_commons")
 
 
 def collect(topic: str, providers: list[str] | tuple[str, ...] | None = None,

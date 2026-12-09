@@ -74,12 +74,45 @@ class _TmpProject(unittest.TestCase):
 # ------------------------------------------------------- 1. agent contracts
 class ContractTests(unittest.TestCase):
     def test_stage_graph_matches_specs_and_agents(self):
-        self.assertEqual(len(contracts.STAGES), 15)
-        self.assertEqual(len(registry.workflow("documentary").stages), 13)
+        self.assertEqual(len(contracts.STAGES), 16)
+        self.assertEqual(len(registry.workflow("documentary").stages), 14)
         self.assertEqual(set(stages.STAGE_SPECS), set(contracts.STAGES))
         owners = {stages.agent_for(s) for s in contracts.STAGES}
         registered = {cls.name for cls in SPECIALIZED_AGENTS} | {"master_orchestrator"}
         self.assertTrue(owners <= registered, f"unregistered stage owner: {owners - registered}")
+
+    def test_handoff_graph_is_acyclic_and_every_stage_has_a_recipient(self):
+        """P3: Topic Hunter -> Research -> Evidence Auditor (x2) -> ... -> PM.
+
+        A stage may only hand to a LATER stage, which makes a cycle impossible
+        by construction; everything but a workflow's last stage names one.
+        """
+        order = list(contracts.STAGES)
+        for stage_id, spec in stages.STAGE_SPECS.items():
+            if spec.hand_to:
+                self.assertIn(spec.hand_to, order, f"{stage_id} hands to a ghost")
+                self.assertGreater(order.index(spec.hand_to), order.index(stage_id),
+                                   f"{stage_id} -> {spec.hand_to} goes backwards")
+        # The Research Agent has a defined recipient (was the open question).
+        self.assertEqual(stages.STAGE_SPECS["research"].hand_to, "archive")
+        # The Evidence Auditor owns BOTH review passes.
+        ev = registry.agent_for("evidence")
+        ev_name = ev if isinstance(ev, str) else getattr(ev, "name", "")
+        sr = registry.agent_for("script_review")
+        sr_name = sr if isinstance(sr, str) else getattr(sr, "name", "")
+        self.assertEqual(ev_name, "evidence_agent")
+        self.assertEqual(sr_name, "evidence_agent")
+        # Pass 2 comes after the script and before the Creative Director.
+        self.assertGreater(order.index("script_review"), order.index("script"))
+        self.assertLess(order.index("script_review"), order.index("creative"))
+        # Every non-terminal documentary stage names SOME later recipient
+        # (intake -> trend_scout deliberately names the discovery entry point,
+        # which is not itself part of the documentary workflow).
+        doc = list(registry.workflow("documentary").stages)
+        for stage_id in doc[:-1]:
+            self.assertTrue(stages.STAGE_SPECS[stage_id].hand_to,
+                            f"{stage_id} has no explicit recipient")
+        self.assertEqual(stages.STAGE_SPECS[doc[-1]].hand_to, "")
 
     def test_task_validation_rejects_unknown_stage_and_bad_payload(self):
         task = contracts.make_task("research", "research_agent", "p1")
@@ -349,6 +382,85 @@ class RecoveryTests(_TmpProject):
 
 
 # ----------------------------------------------------- 4. workflow + status
+class ScriptReviewTests(unittest.TestCase):
+    """P3 pass 2: the Evidence Auditor reviews the SCRIPT, not just research."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.project = project_mod.Project.create(
+            "", niche="history mysteries", root=self.tmp,
+            config={"sim_format": "short"}, project_id="proj-script-review",
+            workflow="discovery")
+        self.project.update_context(simulated=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _agent_and_task(self):
+        from src.orchestrator.agents.evidence_agent import EvidenceAgent
+        agent = EvidenceAgent(adapters=SimulatedAdapters(project=self.project))
+        task = contracts.make_task("script_review", agent.name, self.project.id,
+                                   payload={})
+        return agent, task
+
+    def _context(self):
+        return {"project": self.project, "project_id": self.project.id,
+                "config": {}, "root": self.tmp}
+
+    def test_clean_script_passes_the_second_review(self):
+        agent, task = self._agent_and_task()
+        ledger = agent.adapter("ledger")(self._context())
+        claim = ledger.add_claim(
+            text="The observatory closed in 1889.", tier="KNOWN",
+            source={"title": "Archive", "url": "https://example.org/a",
+                    "quote": 'He wrote: "The observatory closed in 1889."'},
+            verification="verbatim_source", speaker="research")
+        ledger.save()
+        task["payload"] = {
+            "script": {"scenes": [{"claim_ids": [claim["id"]], "quotations": [
+                {"claim_id": claim["id"],
+                 "text": "The observatory closed in 1889."}]}]},
+            "claims": [{"id": claim["id"], "text": claim["text"], "tier": "KNOWN",
+                        "source_text": 'He wrote: "The observatory closed in 1889."'}],
+        }
+        result = agent.handle(task, self._context())
+        self.assertEqual(result["status"], "success", result.get("errors"))
+        report = result["outputs"]["script_review"]
+        self.assertEqual(report["unknown_references"], [])
+        self.assertEqual(len(report["quotations"]), 1)
+        self.assertTrue(report["quotations"][0]["ok"])
+
+    def test_a_claim_the_ledger_never_saw_blocks_production(self):
+        agent, task = self._agent_and_task()
+        agent.adapter("ledger")(self._context()).save()
+        task["payload"] = {"script": {"scenes": [
+            {"claim_ids": ["clm-invented"]}]}, "claims": []}
+        result = agent.handle(task, self._context())
+        self.assertEqual(result["status"], "needs_human")
+        self.assertEqual(
+            [e["code"] for e in result["errors"]], ["script_evidence_gate"])
+
+    def test_a_misquoted_source_blocks_production(self):
+        agent, task = self._agent_and_task()
+        ledger = agent.adapter("ledger")(self._context())
+        claim = ledger.add_claim(
+            text="The fleet vanished.", tier="KNOWN",
+            source={"title": "A", "url": "https://example.org/b",
+                    "quote": '"The fleet vanished in 1902."'},
+            verification="verbatim_source", speaker="research")
+        ledger.save()
+        task["payload"] = {
+            "script": {"scenes": [{"claim_ids": [claim["id"]], "quotations": [
+                {"claim_id": claim["id"], "text": "The fleet was eaten by a kraken."}]}]},
+            "claims": [{"id": claim["id"], "text": claim["text"],
+                        "source_text": '"The fleet vanished in 1902."'}],
+        }
+        result = agent.handle(task, self._context())
+        self.assertEqual(result["status"], "needs_human")
+        self.assertIn("not found verbatim",
+                      " ".join(result["warnings"]))
+
+
 class WorkflowTests(_TmpProject):
     def test_evidence_gate_holds_disputed_and_uncertain_claims(self):
         orchestrator = self.orchestrator()
@@ -433,14 +545,19 @@ class WorkflowTests(_TmpProject):
         orchestrator.start(stop_after="script")
         project = project_mod.Project.load("proj-test", root=self.tmp)
         state = build_state(project, all_projects=project_mod.list_projects(self.tmp))
-        # One row per documentary-workflow agent (11) plus the orchestrator.
-        self.assertEqual(len(state["agents"]), 12)
+        # One row per documentary agent (12, counting the Evidence Auditor's
+        # two review passes) plus the orchestrator.
+        self.assertEqual(len(state["agents"]), 13)
         labels = [row["label"] for row in state["agents"]]
         self.assertIn("Executive Orchestrator", labels)
         self.assertNotIn("Topic Hunter", labels)  # not in this workflow
-        self.assertEqual(len(state["stages"]), 15)  # 13 documentary + 2 discovery
+        # Both Evidence Auditor passes are visible, as separate rows.
+        self.assertEqual(
+            sum("Evidence" in label for label in labels), 2)
+        self.assertEqual(len(state["stages"]), 16)  # 14 documentary + 2 discovery
         in_workflow = [row["id"] for row in state["stages"] if row["in_workflow"]]
-        self.assertEqual(len(in_workflow), 13)
+        self.assertEqual(len(in_workflow), 14)
+        self.assertIn("script_review", in_workflow)  # Evidence Auditor pass 2
         self.assertNotIn("trend_scout", in_workflow)
         self.assertIn("script", state)
         self.assertGreaterEqual(state["script"]["scenes"], 4)
@@ -561,7 +678,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(registry.workflow("documentary").stages[-1], "publish_prep")
         self.assertEqual(registry.workflow("discovery").stages[-1], "research_report")
         # The documentary workflow is unchanged by Phase 1 (13 stages).
-        self.assertEqual(len(registry.workflow("documentary").stages), 13)
+        self.assertEqual(len(registry.workflow("documentary").stages), 14)
         self.assertNotIn("trend_scout", registry.workflow("documentary").stages)
 
     def test_agent_instances_always_get_the_run_adapters(self):
@@ -1017,6 +1134,72 @@ class ResearchProviderTests(unittest.TestCase):
     def test_every_registered_provider_is_keyless(self):
         from src.orchestrator import providers
         self.assertEqual(set(providers.PROVIDERS), set(providers.DEFAULT_PROVIDERS))
+
+    def test_europeana_parses_and_marks_records_as_leads(self):
+        from src.orchestrator import providers
+        payload = {"items": [{
+            "id": "/123/item", "title": ["A Roman harbour"],
+            "guid": "https://www.europeana.eu/item/123",
+            "dcDescription": ["Harbour remains"], "year": ["2001"],
+            "dataProvider": ["A Museum"]}]}
+        with mock.patch.object(providers, "fetch_json", return_value=payload):
+            records = providers.europeana("harbour", limit=5)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["title"], "A Roman harbour")
+        self.assertTrue(records[0]["lead_only"])
+        self.assertEqual(records[0]["collection"], "A Museum")
+
+    def test_wikimedia_commons_parses_and_is_lead_only(self):
+        from src.orchestrator import providers
+        payload = {"query": {"pages": {"7": {
+            "pageid": 7, "title": "File:Harbour.jpg",
+            "imageinfo": [{"descriptionurl": "https://commons.wikimedia.org/w/7",
+                           "extmetadata": {
+                               "ObjectName": {"value": "Harbour ruins"},
+                               "ImageDescription": {"value": "Ruins at dawn"},
+                               "DateTimeOriginal": {"value": "2001"}}}]}}}}
+        with mock.patch.object(providers, "fetch_json", return_value=payload):
+            records = providers.wikimedia_commons("harbour", limit=5)
+        self.assertEqual(records[0]["title"], "Harbour ruins")
+        self.assertEqual(records[0]["url"], "https://commons.wikimedia.org/w/7")
+        self.assertTrue(records[0]["lead_only"])
+
+    def test_no_new_provider_needs_a_key_to_be_queried(self):
+        import inspect
+
+        from src.orchestrator import providers
+        for name in ("europeana", "wikimedia_commons"):
+            source = inspect.getsource(providers.PROVIDERS[name])
+            # A key may RAISE limits, but the call must work without one.
+            self.assertIn("os.environ.get", source) if "europeana" in name else None
+            self.assertNotIn("raise SystemExit", source)
+
+
+class LeadOnlyEvidenceTests(unittest.TestCase):
+    """P5: Wikipedia/Wikidata/Commons are leads and can NEVER be sole KNOWN."""
+
+    def test_wikipedia_alone_caps_a_fact_at_debated(self):
+        from src.orchestrator.agents.evidence_agent import classify_sentence
+        wiki = {"provider": "wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Observatory"}
+        self.assertEqual(
+            classify_sentence("The observatory closed in 1889.", True, wiki),
+            "DEBATED")
+
+    def test_an_independent_source_can_support_known(self):
+        from src.orchestrator.agents.evidence_agent import classify_sentence
+        archive = {"title": "County archive", "url": "https://archive.org/x"}
+        self.assertEqual(
+            classify_sentence("The observatory closed in 1889.", True, archive),
+            "KNOWN")
+
+    def test_lead_detection_covers_names_urls_and_the_flag(self):
+        from src.orchestrator.agents.evidence_agent import is_lead_only
+        self.assertTrue(is_lead_only({"url": "https://wikidata.org/wiki/Q1"}))
+        self.assertTrue(is_lead_only({"provider": "wikimedia_commons"}))
+        self.assertTrue(is_lead_only({"lead_only": True}))
+        self.assertFalse(is_lead_only({"url": "https://doi.org/10.1/abc"}))
+        self.assertFalse(is_lead_only(None))
 
 
 class ResearchAgentTests(unittest.TestCase):
