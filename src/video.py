@@ -981,7 +981,7 @@ def _ai_chip_enable(script, duration):
     total = sum(weights) or 1
     elapsed = 0.0
     parts = []
-    for scene, weight in zip(scenes, weights):
+    for scene, weight in zip(scenes, weights, strict=True):
         start = elapsed
         end = elapsed + duration * weight / total
         elapsed = end
@@ -1115,7 +1115,7 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     # Dynamic overlay text is read from files, never embedded in the
     # filtergraph (apostrophes in prompts broke the render, rc=234).
     drawtext_dir = tempfile.mkdtemp(prefix="deep_scan_drawtext_")
-    fitted_title, _title_size = _fit_hook_text(title_text, width, fontsize)
+    fitted_title, title_size = _fit_hook_text(title_text, width, fontsize)
     title = _drawtext_path(_write_drawtext_file(drawtext_dir, "title", fitted_title or title_text))
     if hook_line:
         hook_text, hook_fontsize = _fit_hook_text(
@@ -1139,9 +1139,9 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     # video reads as one channel.
     overlay = [
         _progress_bar_filter(drawtext_dir, width, height, duration, baccent, bfont),
-        f"drawbox=x=(w-{min(width - 120, 720)})/2:y={200 + fontsize + 8}:"
+        f"drawbox=x=(w-{min(width - 120, 720)})/2:y={200 + title_size + 8}:"
         f"w={min(width - 120, 720)}:h=6:color={baccent}@0.95:t=fill:enable='lt(t,3)'",
-        f"drawtext=textfile={title}:expansion=none:font={bfont}:fontsize={fontsize}:fontcolor={btext}:"
+        f"drawtext=textfile={title}:expansion=none:font={bfont}:fontsize={title_size}:fontcolor={btext}:"
         f"borderw=3:bordercolor={boutline}:x=(w-text_w)/2:y=200:enable='lt(t,3)'",
         f"ass={ass_path}",
     ]
