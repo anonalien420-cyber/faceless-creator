@@ -249,9 +249,10 @@ def _facts_for(episode, claim_ids):
     return facts, sources
 
 
-def _script_dict(episode, text, claim_ids, fmt, rank):
+def _script_dict(episode, text, claim_ids, fmt, rank, scenes=None):
     creative = episode.get("creative") or {}
-    scenes = creative.get("scenes") or []
+    # Local final-render patch: a Short renders its OWN creative.shorts[i].scenes, not the long's 58+ scenes.
+    scenes = scenes if scenes else (creative.get("scenes") or [])
     facts, sources = _facts_for(episode, claim_ids)
     synthetic = any(bool(scene.get("ai_generated")) for scene in scenes if isinstance(scene, dict))
     hook = ""
@@ -317,12 +318,23 @@ def scripts_from_episode(episode):
                     claim_ids.append(cid)
         long_scripts.append(_script_dict(episode, long_text, claim_ids, "long", 1))
     short_scripts = []
+    short_creative = {}
+    for position, item in enumerate(creative.get("shorts") or [], start=1):
+        if isinstance(item, dict):
+            short_creative[int(item.get("short") or position)] = item.get("scenes") or []
     for index, short in enumerate(script.get("shorts") or [], start=1):
         short_scripts.append(_script_dict(
-            episode, short.get("text", ""), short.get("claim_ids") or [], "short", index))
+            episode, short.get("text", ""), short.get("claim_ids") or [], "short", index,
+            scenes=short_creative.get(index)))
+    short_titles = {int(item.get("short") or pos): (item.get("title") or "").strip()
+                    for pos, item in enumerate(creative.get("shorts") or [], start=1) if isinstance(item, dict)}
     for item in long_scripts + short_scripts:
         if creative.get("title"):
             item["title"] = creative["title"]
+    for item in short_scripts:   # LOCAL FIX: each Short's opening title panel shows the Short's OWN title (creative.shorts[].title), not the long video's title
+        own = short_titles.get(int(item.get("rank") or 0))
+        if own:
+            item["title"] = own
         if creative.get("thumbnail_text"):
             item["thumbnail_text"] = creative["thumbnail_text"]
     return long_scripts, short_scripts

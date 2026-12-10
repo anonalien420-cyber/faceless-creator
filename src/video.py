@@ -450,6 +450,60 @@ def align_narration(audio_path, script_text):
         return None
 
 
+def _declump_words(words, min_dur=0.06):
+    """LOCAL FIX (caption overlaps): word times from Whisper refinement can share a start or overlap the next
+    word by 20-50 ms, which produced overlapping .srt cues and 50 ms flash cues. Force strictly increasing
+    starts (min_dur apart) and ends at most 1 ms before the next word starts."""
+    if not words:
+        return words
+    out = [dict(w) for w in words]
+    for i in range(1, len(out)):
+        if float(out[i]["start"]) < float(out[i - 1]["start"]) + min_dur:
+            out[i]["start"] = round(float(out[i - 1]["start"]) + min_dur, 3)
+    for i, w in enumerate(out):
+        end = max(float(w["end"]), float(w["start"]) + min_dur)
+        if i + 1 < len(out):
+            end = min(end, float(out[i + 1]["start"]) - 0.001)
+        w["end"] = round(max(end, float(w["start"]) + 0.02), 3)
+    return out
+
+
+def _clamp_cues(cues, min_dur=0.12):
+    """Each cue ends at least 1 ms before the next starts; cues that stay shorter than min_dur are merged into
+    the following cue (or dropped if empty)."""
+    cues = sorted(cues, key=lambda c: c["start"])
+    out = []
+    for c in cues:
+        if out and c["start"] - out[-1]["start"] < min_dur and out[-1]["end"] - out[-1]["start"] < min_dur:
+            out[-1]["text"] = (out[-1]["text"] + " " + c["text"]).strip(); out[-1]["end"] = max(out[-1]["end"], c["end"]); continue
+        out.append(dict(c))
+    for i in range(len(out) - 1):
+        out[i]["end"] = min(out[i]["end"], out[i + 1]["start"] - 0.001)
+        if out[i]["end"] <= out[i]["start"]:
+            out[i]["end"] = out[i]["start"] + 0.01
+    return out
+
+
+def _clamp_ass_events(events):
+    """Same clamp for ASS Dialogue lines: an event's end never passes the next different-start event's start - 1 ms."""
+    import re as _re
+    rx = _re.compile(r"^(Dialogue: \d+,)(\d+:\d\d:\d\d\.\d\d),(\d+:\d\d:\d\d\.\d\d)(,.*)$")
+    def sec(t):
+        h, m, s = t.split(":"); return int(h) * 3600 + int(m) * 60 + float(s)
+    parsed = []
+    for e in events:
+        m = rx.match(e)
+        parsed.append([sec(m.group(2)), sec(m.group(3)), m.group(1), m.group(4)] if m else None)
+    ok = [p for p in parsed if p]
+    ok.sort(key=lambda p: p[0])
+    # ASS end times are exclusive, so touching (end == next start) is not an overlap; only trim real overlaps
+    for i in range(len(ok) - 1):
+        nxt = next((q for q in ok[i + 1:] if q[0] > ok[i][0]), None)
+        if nxt is not None and ok[i][1] > nxt[0]:
+            ok[i][1] = nxt[0]
+    return [f"{p[2]}{_ass_time(p[0])},{_ass_time(p[1])}{p[3]}" for p in ok]
+
+
 def make_ass(script_text, duration, path, width=1080, height=1920, fontsize=72,
              timings=None, brand=None, safe_zone=0.25, karaoke=True, phrase_words=None):
     """Write the caption .ass file.
@@ -499,6 +553,7 @@ def make_ass(script_text, duration, path, width=1080, height=1920, fontsize=72,
         sentences = [s for s in sentences if tidy_caption_line(s.get("text"))]
     chunk_words = _phrase_words(width, height, phrase_words)
     srt_cues = []
+    words = _declump_words(words)
     if words and karaoke:
         for chunk in _caption_chunks(words, size=chunk_words):
             phrase = tidy_caption_line(" ".join(w["text"] for w in chunk))
@@ -564,6 +619,8 @@ def make_ass(script_text, duration, path, width=1080, height=1920, fontsize=72,
             srt_cues.append({"start": start, "end": end, "text": text})
             events.append(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},"
                           f"Default,,0,0,0,,{_ass_safe(text)}")
+    events = _clamp_ass_events(events)
+    srt_cues = _clamp_cues(srt_cues)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(header + events))
     srt_path = path[:-4] + ".srt" if path.endswith(".ass") else path + ".srt"
@@ -911,7 +968,8 @@ def resolve_episode_scenes(script, min_resolution=1080):
         url = (scene.get("asset_file_url") or scene.get("source_url") or "").strip()
         kind = (scene.get("asset_type") or "").strip()
         visual = None
-        if kind == "text_card":
+        prepared_card = (kind == "text_card" and url and not url.startswith("http") and os.path.exists(url))
+        if kind == "text_card" and not prepared_card:
             dest = os.path.join("data", "stock", f"text-card-{script.get('episode_id','ep')}-{index}.png")
             _text_card_image(scene.get("narration") or scene.get("visual_query") or " ", dest)
             visual = {
@@ -929,8 +987,9 @@ def resolve_episode_scenes(script, min_resolution=1080):
                     "path": local, "file": local,
                     "type": "video" if local.lower().endswith((".mp4", ".mov", ".webm", ".mkv")) else "image",
                     "title": scene.get("visual_query") or f"Scene {index}",
-                    "source_url": url if url.startswith("http") else "",
+                    "source_url": scene.get("source_url") or (url if url.startswith("http") else ""),
                     "license": scene.get("license") or "",
+                    "attribution": scene.get("credit") or "",
                     "provider": kind or "scene",
                     "weight": weight,
                 }
@@ -972,7 +1031,20 @@ def resolve_episode_scenes(script, min_resolution=1080):
     return planned
 
 
-def _ai_chip_enable(script, duration):
+def _scene_spans_from_timings(script, timings, duration):
+    """Local final-render patch: per-scene durations from timings["scene_spans"]
+    (written by gen_narration.py), rescaled to the mixed-audio duration.
+    None unless there is exactly one span per scene."""
+    scenes = [s for s in (script.get("scenes") or []) if isinstance(s, dict)]
+    spans = (timings or {}).get("scene_spans") or []
+    if not scenes or len(spans) != len(scenes) or duration <= 0:
+        return None
+    lengths = [max(0.4, float(sp["end"]) - float(sp["start"])) for sp in spans]
+    scale = duration / (sum(lengths) or 1.0)
+    return [x * scale for x in lengths]
+
+
+def _ai_chip_enable(script, duration, span_hint=None):
     """ffmpeg enable expression covering only AI-generated scenes, or None."""
     scenes = [s for s in (script.get("scenes") or []) if isinstance(s, dict)]
     if not scenes or duration <= 0:
@@ -981,15 +1053,44 @@ def _ai_chip_enable(script, duration):
     total = sum(weights) or 1
     elapsed = 0.0
     parts = []
-    for scene, weight in zip(scenes, weights, strict=True):
+    for idx, (scene, weight) in enumerate(zip(scenes, weights, strict=True)):
         start = elapsed
-        end = elapsed + duration * weight / total
+        if span_hint and len(span_hint) == len(scenes):
+            end = elapsed + span_hint[idx]
+        else:
+            end = elapsed + duration * weight / total
         elapsed = end
         if scene.get("ai_generated") or scene.get("asset_type") in {"ai_image", "ai_video"}:
             parts.append(f"between(t,{start:.2f},{end:.2f})")
     if not parts:
         return None
     return "+".join(parts)
+
+
+AI_DISCLOSURE_VERTICAL = ("Scenes marked AI ILLUSTRATION\nare AI-generated reconstructions,\nnot real photos, footage\nor documents.")
+AI_DISCLOSURE_WIDE = ("Scenes marked AI ILLUSTRATION are AI-generated reconstructions,\nnot real photos, footage or documents.")
+
+
+def _ai_disclosure_enable(script, duration, span_hint=None, seconds=3.0):
+    """LOCAL FIX (disclosure vs captions): enable window for the AI-disclosure lower third = the first `seconds`
+    of the FIRST AI-generated scene only (once). It used to be baked into the clip, so it replayed whenever the
+    clip looped and sat in the caption zone. Drawn now in a clear top band by build_video."""
+    scenes = [s for s in (script.get("scenes") or []) if isinstance(s, dict)]
+    if not scenes or duration <= 0:
+        return None
+    weights = [max(1, len((s.get("narration") or "").split())) for s in scenes]
+    total = sum(weights) or 1
+    elapsed = 0.0
+    for idx, (scene, weight) in enumerate(zip(scenes, weights, strict=True)):
+        start = elapsed
+        if span_hint and len(span_hint) == len(scenes):
+            end = elapsed + span_hint[idx]
+        else:
+            end = elapsed + duration * weight / total
+        elapsed = end
+        if scene.get("ai_generated") or scene.get("asset_type") in {"ai_image", "ai_video"}:
+            return f"between(t,{start:.2f},{min(end, start + seconds):.2f})"
+    return None
 
 
 def queries_for_script(script):
@@ -1110,13 +1211,20 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
              fontsize=caption_fontsize, timings=timings, brand=brand,
              safe_zone=safe_zone, karaoke=karaoke)
     title_text = (script.get("title") or script.get("topic") or "Untitled").strip()
-    hook_line = (script.get("hook", "") or "").split(". ")[0][:80]
+    hook_line = (script.get("hook", "") or "").split(". ")[0]
+    if len(hook_line) > 80:   # LOCAL FIX: cut at a word boundary (was mid-word, e.g. "...any prof")
+        hook_line = hook_line[:80].rsplit(" ", 1)[0].rstrip(",;:- ")
     hook_fontsize = max(28, fontsize - 18)
     # Dynamic overlay text is read from files, never embedded in the
     # filtergraph (apostrophes in prompts broke the render, rc=234).
     drawtext_dir = tempfile.mkdtemp(prefix="deep_scan_drawtext_")
     fitted_title, title_size = _fit_hook_text(title_text, width, fontsize)
     title = _drawtext_path(_write_drawtext_file(drawtext_dir, "title", fitted_title or title_text))
+    # LOCAL FIX: the title wraps to several lines; the underline bar and the hook line were placed
+    # for a single line and overprinted the wrapped title (seen in the test Short render).
+    title_block_h = int(title_size * 1.4) * max(1, (fitted_title or title_text).count("\n") + 1)
+    panel_top = 120 if width > height else 150          # landscape: also covers the baked label at y=150
+    panel_h = (200 - panel_top) + title_block_h + 30     # padding below the last title line + accent bar
     if hook_line:
         hook_text, hook_fontsize = _fit_hook_text(
             hook_line, width, hook_fontsize)
@@ -1139,24 +1247,36 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
     # video reads as one channel.
     overlay = [
         _progress_bar_filter(drawtext_dir, width, height, duration, baccent, bfont),
-        f"drawbox=x=(w-{min(width - 120, 720)})/2:y={200 + title_size + 8}:"
-        f"w={min(width - 120, 720)}:h=6:color={baccent}@0.95:t=fill:enable='lt(t,3)'",
+        # LOCAL FIX (title legibility): solid navy panel behind the title for the 3 s title window. It also covers
+        # the baked source label of scene 1 (label hidden for those seconds), then the yellow accent bar closes the panel.
+        f"drawbox=x=iw*0.04:y={panel_top}:w=iw*0.92:h={panel_h}:color=0x0B1426@0.97:t=fill:enable='lt(t,3)'",
+        f"drawbox=x=iw*0.04:y={panel_top + panel_h - 10}:w=iw*0.92:h=10:color={baccent}@0.95:t=fill:enable='lt(t,3)'",
         f"drawtext=textfile={title}:expansion=none:font={bfont}:fontsize={title_size}:fontcolor={btext}:"
-        f"borderw=3:bordercolor={boutline}:x=(w-text_w)/2:y=200:enable='lt(t,3)'",
+        f"borderw=0:x=(w-text_w)/2:y=200:enable='lt(t,3)'",
         f"ass={ass_path}",
     ]
     if hook_line:
         overlay.append(
             f"drawtext=textfile={hook_line}:expansion=none:font={bfont}:fontsize={hook_fontsize}:"
             f"fontcolor={btext}:borderw=2:bordercolor={boutline}:x=(w-text_w)/2:"
-            f"y={200 + fontsize + 20}:enable='lt(t,5)'")
-    chip_enable = _ai_chip_enable(script, duration)
+            f"box=1:boxcolor=black@0.55:boxborderw=14:"
+            f"y=200:enable='between(t,3,5)'")   # hook starts when the title panel is gone (was drawn over the title)
+    span_hint = _scene_spans_from_timings(script, timings, duration)
+    chip_enable = _ai_chip_enable(script, duration, span_hint)
     if chip_enable:
         chip = _drawtext_path(_write_drawtext_file(drawtext_dir, "ai_chip", "AI ILLUSTRATION"))
         overlay.append(
             f"drawtext=textfile={chip}:expansion=none:font={bfont}:"
             f"fontsize={max(16, fontsize // 4)}:fontcolor={btext}:borderw=2:"
             f"bordercolor={boutline}:x=36:y=36:enable='{chip_enable}'")
+    disc_enable = _ai_disclosure_enable(script, duration, span_hint)
+    if disc_enable:
+        disc = _drawtext_path(_write_drawtext_file(
+            drawtext_dir, "ai_disclosure", AI_DISCLOSURE_VERTICAL if height > width else AI_DISCLOSURE_WIDE))
+        overlay.append(
+            f"drawtext=textfile={disc}:expansion=none:font={bfont}:fontsize={40 if height > width else 34}:"
+            f"fontcolor={btext}:line_spacing=8:box=1:boxcolor=black@0.78:boxborderw=18:"
+            f"x=(w-text_w)/2:y=96:enable='{disc_enable}'")
     prompts = ["The key part:", "Here's why it works:", "Don't miss this:", "Quick check:"]
     if script.get("episode_id"):
         prompts = []
@@ -1215,7 +1335,7 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
             _run_ffmpeg(cmd)
         finally:
             shutil.rmtree(drawtext_dir, ignore_errors=True)
-        _finish_render(output, duration, width, height, loop_ending, cover_frame)
+        _finish_render(output, duration, width, height, loop_ending and not script.get("episode_id"), cover_frame)
         _persist_credits(output, [], script)
         print(f"Video -> {output} ({duration:.1f}s, {width}x{height}, gradient fallback)")
         return output
@@ -1227,6 +1347,11 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
         weights = [max(1, int(v.get("weight") or 1)) for v in accepted]
         total_w = sum(weights) or 1
         spans = [duration * w / total_w for w in weights]
+        if span_hint and len(span_hint) == len(accepted):
+            spans = list(span_hint)
+        elif span_hint:
+            print(f"WARNING: {len(accepted)} visuals accepted for {len(span_hint)} scenes; "
+                  "falling back to word-weighted scene timing.", file=sys.stderr)
         n = len(accepted)
     else:
         n = chunk_count
@@ -1303,7 +1428,7 @@ def build_video(script, audio_path, output, visuals=None, duration=None,
         _run_ffmpeg(cmd)
     finally:
         shutil.rmtree(drawtext_dir, ignore_errors=True)
-    _finish_render(output, duration, width, height, loop_ending, cover_frame, bitrate)
+    _finish_render(output, duration, width, height, loop_ending and not script.get("episode_id"), cover_frame, bitrate)
     _persist_credits(output, accepted, script)
     kinds = ",".join(v["type"] for v in accepted)
     print(f"Video -> {output} ({duration:.1f}s, {width}x{height}, "

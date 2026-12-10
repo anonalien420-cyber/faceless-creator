@@ -385,6 +385,8 @@ def main(argv=None):
         privacy = "private"  # required for scheduled publishing
         print(f"Scheduled publishing: private now, publishAt {publish_at} "
               f"(next peak window for niche '{niche}')")
+    if os.environ.get("DEEP_SCAN_NO_UPLOAD") == "1":  # local final-render guard: never reach the network
+        args.dry_run = True
     if args.dry_run:
         print("DRY RUN — nothing uploaded:")
         print(json.dumps(plan(args.video, args.title, args.description, privacy,

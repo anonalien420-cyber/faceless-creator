@@ -295,6 +295,44 @@ def narrate_elevenlabs(text, voice, output):
     return f"elevenlabs ({voice_id})"
 
 
+def _use_external_narration(script, output, ext_dir):
+    """Local final-render hook (NOT in PR #20): use narration generated outside the pipeline.
+
+    Reads <ext_dir>/<format>-<rank:02d>.mp3 (+ .mp3.timings.json and .meta.json) written by
+    /workspace/jfk-final/gen_narration.py (Chatterbox), checks that the script text it was
+    generated from is the text being rendered, then copies audio + timings into the normal
+    output path so music, captions, .srt, scene timing and QA run unchanged.
+    There is NO fallback: a missing or stale file fails the narration step loudly.
+    Returns None on success, 1 on failure.
+    """
+    import hashlib
+    stem = f"{script.get('format') or 'long'}-{int(script['rank']):02d}"
+    src = os.path.join(ext_dir, stem + ".mp3")
+    meta_path = os.path.join(ext_dir, stem + ".meta.json")
+    for need in (src, src + ".timings.json", meta_path):
+        if not os.path.exists(need):
+            print(f"ERROR: external narration missing: {need}", file=sys.stderr)
+            return 1
+    with open(meta_path, encoding="utf-8") as fh:
+        meta = json.load(fh)
+    want = hashlib.sha256(" ".join(script["text"].split()).encode("utf-8")).hexdigest()
+    if meta.get("text_sha256") != want:
+        print(f"ERROR: external narration {stem} was generated from different script text "
+              "(text_sha256 mismatch). Re-run gen_narration.py.", file=sys.stderr)
+        return 1
+    shutil.copyfile(src, output)
+    shutil.copyfile(src + ".timings.json", output + ".timings.json")
+    if not _check_audio(output, script["topic"]):
+        return 1
+    detail = {"voice": meta.get("voice", "external"), "tier": "external",
+              "used": meta.get("used", "external narration"),
+              "speed": meta.get("speed", ""), "pause_ms": meta.get("pause_ms", "")}
+    append_run_log(f"narrate:{script['topic']}", detail)
+    _ci_annotation("notice", "narration (external)", f"{script['topic']} - {detail['used']}")
+    print(f"Narrated -> {output} [{detail['used']}, tier=external]")
+    return None
+
+
 def append_run_log(step, detail):
     try:
         path = "data/run_log.json"
@@ -385,6 +423,11 @@ def main(argv=None):
     cache_enabled = bool(config.get("cache_enabled", True))
     for script in scripts:
         output = os.path.join(args.outdir, f"{script['rank']:02d}-{slug(script['topic'])}.mp3")
+        ext_dir = os.environ.get("DEEP_SCAN_EXTERNAL_NARRATION_DIR", "").strip()
+        if ext_dir:
+            if _use_external_narration(script, output, ext_dir):
+                return 1
+            continue
         plain = humanize_text(script["text"], pause_ms=pause_ms)
         lexicon = merge_lexicon(base_lexicon, script.get("pronunciations") or {})
         spoken = apply_lexicon(plain, lexicon)
