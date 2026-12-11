@@ -1,0 +1,130 @@
+{
+  "project_id": "sample-animation-great-pyramid",
+  "topic": "How the Great Pyramid was built (SAMPLE episode)",
+  "niche": "history mysteries",
+  "started_at": "2026-12-11T21:46:30.258061+00:00",
+  "facts": [],
+  "sources": [],
+  "claims": [
+    {
+      "id": "C001",
+      "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+      "tier": "KNOWN",
+      "source": {
+        "title": "The Harbor of Khufu on the Red Sea Coast at Wadi al-Jarf, Egypt",
+        "url": "https://doi.org/10.5615/neareastarch.77.1.0004"
+      }
+    },
+    {
+      "id": "C002",
+      "text": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+      "tier": "KNOWN",
+      "source": {
+        "title": "Memphis and its Necropolis \u2013 the Pyramid Fields from Giza to Dahshur",
+        "url": "https://whc.unesco.org/en/list/86/"
+      }
+    }
+  ],
+  "script": {
+    "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza. UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site. For generations, researchers have asked how the blocks were moved into place. Ramps, sledges and water-slicked sand all appear in modern reconstructions of the work. Whatever the method, the crews worked with remarkable precision under organized conditions. Today the plateau draws visitors from every corner of the world, and the record that survives keeps the conversation going.",
+    "word_count": 90,
+    "style": "sample_documentary",
+    "format": "short"
+  },
+  "scenes": [
+    {
+      "index": 1,
+      "title": "Papyri on the plateau",
+      "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza."
+    },
+    {
+      "index": 2,
+      "title": "A protected landscape",
+      "text": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site."
+    },
+    {
+      "index": 3,
+      "title": "How did they move them?",
+      "text": "For generations, researchers have asked how the blocks were moved into place. Ramps, sledges and water-slicked sand all appear in modern reconstructions of the work."
+    },
+    {
+      "index": 4,
+      "title": "Organized hands",
+      "text": "Whatever the method, the crews worked with remarkable precision under organized conditions."
+    },
+    {
+      "index": 5,
+      "title": "What survives",
+      "text": "Today the plateau draws visitors from every corner of the world, and the record that survives keeps the conversation going."
+    }
+  ],
+  "assets": {},
+  "decisions": [],
+  "config": {
+    "sim_format": "short",
+    "sample": true
+  },
+  "creative": {
+    "scene_plans": [
+      {
+        "scene": 1,
+        "shot": "evidence_card",
+        "keywords": [
+          "papyri",
+          "limestone"
+        ],
+        "tier": "KNOWN",
+        "synthetic": false,
+        "duration_hint_seconds": 4
+      },
+      {
+        "scene": 2,
+        "shot": "map_or_diagram",
+        "keywords": [
+          "Giza",
+          "Dahshur"
+        ],
+        "tier": "KNOWN",
+        "synthetic": false,
+        "duration_hint_seconds": 4
+      },
+      {
+        "scene": 3,
+        "shot": "establishing",
+        "keywords": [
+          "ramps",
+          "sledges"
+        ],
+        "tier": "KNOWN",
+        "synthetic": false,
+        "duration_hint_seconds": 5
+      },
+      {
+        "scene": 4,
+        "shot": "interstitial",
+        "keywords": [
+          "crews",
+          "precision"
+        ],
+        "tier": "KNOWN",
+        "synthetic": false,
+        "duration_hint_seconds": 4
+      },
+      {
+        "scene": 5,
+        "shot": "closing",
+        "keywords": [
+          "plateau",
+          "visitors"
+        ],
+        "tier": "KNOWN",
+        "synthetic": false,
+        "duration_hint_seconds": 4
+      }
+    ],
+    "disclosure_required": true,
+    "disclosure_text": "Visuals include illustrative reconstructions, not photographs."
+  },
+  "sample": true,
+  "simulated": true
+}

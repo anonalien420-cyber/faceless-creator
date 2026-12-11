@@ -1,0 +1,119 @@
+{
+  "kind": "deep_scan_animation_qa",
+  "episode_id": "sample-animation-great-pyramid",
+  "overall": "pass",
+  "checks": [
+    {
+      "check": "scene_coverage",
+      "ok": true,
+      "severity": "error",
+      "detail": "all 6 script sentence(s) covered"
+    },
+    {
+      "check": "script_scene_alignment",
+      "ok": true,
+      "severity": "error",
+      "detail": "all 5 scene segment(s) are verbatim script slices"
+    },
+    {
+      "check": "missing_assets",
+      "ok": true,
+      "severity": "error",
+      "detail": "all assets present and hashed across 5 scene(s)"
+    },
+    {
+      "check": "duration",
+      "ok": true,
+      "severity": "error",
+      "detail": "timeline consistent at 21.0s across 5 scene(s)"
+    },
+    {
+      "check": "narration_alignment",
+      "ok": true,
+      "severity": "error",
+      "detail": "narration segments coherent through 21.0s (mode=tts_unavailable)"
+    },
+    {
+      "check": "captions",
+      "ok": true,
+      "severity": "error",
+      "detail": "31 caption cue(s) in ASS+SRT, within the timeline"
+    },
+    {
+      "check": "audio",
+      "ok": true,
+      "severity": "warning",
+      "detail": "no narration track (mode=tts_unavailable): kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+    },
+    {
+      "check": "factual_traceability",
+      "ok": true,
+      "severity": "error",
+      "detail": "every factual visual traces to the ledger across 5 scene(s)"
+    },
+    {
+      "check": "video_output",
+      "ok": true,
+      "severity": "error",
+      "detail": "valid MP4 1080x1920 at 21.00s with audio track: True"
+    },
+    {
+      "check": "continuity:style_bible_present",
+      "ok": true,
+      "severity": "error",
+      "detail": "bible v1 for episode 'sample-animation-great-pyramid'"
+    },
+    {
+      "check": "continuity:style_bible_profile",
+      "ok": true,
+      "severity": "error",
+      "detail": "bible profile 'documentary_animation' vs storyboard 'documentary_animation'"
+    },
+    {
+      "check": "continuity:format_profile_known",
+      "ok": true,
+      "severity": "error",
+      "detail": "Documentary Animation"
+    },
+    {
+      "check": "continuity:scene_style_profiles",
+      "ok": true,
+      "severity": "error",
+      "detail": "all 5 scene(s) match the bible profile"
+    },
+    {
+      "check": "continuity:characters_registered",
+      "ok": true,
+      "severity": "error",
+      "detail": "all characters registered (none)"
+    },
+    {
+      "check": "continuity:camera_vocabulary",
+      "ok": true,
+      "severity": "error",
+      "detail": "camera moves within Documentary Animation vocabulary"
+    },
+    {
+      "check": "continuity:palette_defined",
+      "ok": true,
+      "severity": "error",
+      "detail": "5 palette colour(s)"
+    },
+    {
+      "check": "continuity:original_artwork_rule",
+      "ok": true,
+      "severity": "error",
+      "detail": "bible forbids copyrighted characters and copied creator artwork"
+    }
+  ],
+  "failed": [],
+  "warnings": [
+    {
+      "check": "audio",
+      "detail": "no narration track (mode=tts_unavailable): kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+    }
+  ],
+  "narration_mode": "tts_unavailable",
+  "video": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/animation.mp4",
+  "generated_at": "2026-12-11T21:46:43+00:00"
+}

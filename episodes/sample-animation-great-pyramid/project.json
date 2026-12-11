@@ -1,0 +1,195 @@
+{
+  "id": "sample-animation-great-pyramid",
+  "topic": "How the Great Pyramid was built (SAMPLE episode)",
+  "niche": "history mysteries",
+  "workflow": "documentary",
+  "status": "queued",
+  "created_at": "2026-12-11T21:46:30.258016+00:00",
+  "updated_at": "2026-12-11T21:46:43.938055+00:00",
+  "stages": {
+    "intake": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "trend_scout": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "research": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "research_report": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "archive": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "evidence": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "timeline": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "script": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "script_review": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "creative": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "visuals": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "narration": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "edit_sound": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "packaging": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "qc": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    },
+    "publish_prep": {
+      "status": "pending",
+      "attempts": 0,
+      "agent": "",
+      "summary": "",
+      "errors": []
+    }
+  },
+  "artifacts": {},
+  "approvals": [
+    {
+      "kind": "animation_review",
+      "stage": "visual_qa",
+      "by": "animation_qa",
+      "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+      "warnings": [
+        {
+          "check": "audio",
+          "detail": "no narration track (mode=tts_unavailable): kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+        }
+      ],
+      "at": "2026-12-11T21:46:43.938013+00:00"
+    }
+  ],
+  "blockers": [
+    {
+      "stage": "visual_qa",
+      "reason": "animation cut passed visual QA and awaits human review: episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+      "at": "2026-12-11T21:46:43.937999+00:00",
+      "claim_ids": []
+    }
+  ],
+  "retries": 0,
+  "events": [
+    {
+      "kind": "sample_fixture_loaded",
+      "at": "2026-12-11T21:46:30.259042+00:00",
+      "payload": {
+        "claims": 2,
+        "scenes": 5
+      }
+    },
+    {
+      "kind": "blocker",
+      "at": "2026-12-11T21:46:43.938008+00:00",
+      "payload": {
+        "stage": "visual_qa",
+        "reason": "animation cut passed visual QA and awaits human review: episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "at": "2026-12-11T21:46:43.937999+00:00",
+        "claim_ids": []
+      }
+    },
+    {
+      "kind": "approval",
+      "at": "2026-12-11T21:46:43.938017+00:00",
+      "payload": {
+        "kind": "animation_review",
+        "stage": "visual_qa",
+        "by": "animation_qa",
+        "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "warnings": [
+          {
+            "check": "audio",
+            "detail": "no narration track (mode=tts_unavailable): kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+          }
+        ],
+        "at": "2026-12-11T21:46:43.938013+00:00"
+      }
+    }
+  ],
+  "publish": {
+    "mode": "dry_run",
+    "public": false,
+    "upload_enabled": false,
+    "unlisted_default": true
+  },
+  "config": {
+    "sim_format": "short",
+    "sample": true
+  }
+}

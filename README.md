@@ -17,10 +17,21 @@ Peak times help timing; they do not guarantee popularity.
 - [Operations](docs/operations.md) — daily run, scheduling, review, caching, metrics.
 - [Content policy](docs/content-policy.md) — accuracy tiers, shock honestly, originality.
 - [Roadmap](docs/roadmap.md) — the production-quality roadmap (implemented).
+- [Animation audit](docs/animation-department-audit.md) — what the Animation Department reuses and why.
+- [Animation plan](docs/animation-implementation-plan.md) — storyboard schema, format profiles, QA, sample episode.
 - [Changelog](CHANGELOG.md) — release history.
 
 One CLI for every stage: `faceless <run|trends|script|narrate|music|video|qa|seo|thumbnail|review|research|upload>`.
 See `faceless --help`. The `python -m src.<module>` form still works.
+
+### Animation Department (additive)
+
+`faceless deepscan animate` runs the storyboard → style bible → assets →
+render → visual-QA pipeline for an existing project with an approved script
+(`--capabilities` prints what the environment can do; `--approve` records the
+human acceptance; `--publish-prep` prints the dry-run plan — it never
+uploads). Five format profiles live in `src/animation/formats.py`; the
+offline sample episode is `python -m src.animation.sample`.
 
 ## What is free vs. what needs a key
 

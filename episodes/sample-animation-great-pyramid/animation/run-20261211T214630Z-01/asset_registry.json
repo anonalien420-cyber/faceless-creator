@@ -1,0 +1,64 @@
+{
+  "kind": "deep_scan_animation_asset_registry",
+  "episode_id": "sample-animation-great-pyramid",
+  "style_bible": "",
+  "records": [
+    {
+      "asset_id": "scene-001-background",
+      "scene_id": "scene-001",
+      "kind": "generated_local",
+      "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-001-background.png",
+      "source": "deterministic local raster from evidence_card template",
+      "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+      "sha256": "1259335f766a82fde6d7ea5d1a3550bbe9c203552c86b0cc3243ade050bb280d",
+      "generator": "deep_scan_animation_raster v1",
+      "generated_at": "2026-12-11T21:46:30+00:00"
+    },
+    {
+      "asset_id": "scene-002-background",
+      "scene_id": "scene-002",
+      "kind": "generated_local",
+      "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-002-background.png",
+      "source": "deterministic local raster from map template",
+      "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+      "sha256": "885e3ae795cb7d4a1391064b23e4bc5a84cd35ec13e2775f8e929812a6f8203d",
+      "generator": "deep_scan_animation_raster v1",
+      "generated_at": "2026-12-11T21:46:30+00:00"
+    },
+    {
+      "asset_id": "scene-003-background",
+      "scene_id": "scene-003",
+      "kind": "generated_local",
+      "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-003-background.png",
+      "source": "deterministic local raster from reconstruction template",
+      "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+      "sha256": "b0b691b81220bf568787191da84d5f1c5abf516b26d3bef918efc378306fa701",
+      "generator": "deep_scan_animation_raster v1",
+      "generated_at": "2026-12-11T21:46:30+00:00"
+    },
+    {
+      "asset_id": "scene-004-background",
+      "scene_id": "scene-004",
+      "kind": "generated_local",
+      "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-004-background.png",
+      "source": "deterministic local raster from interstitial template",
+      "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+      "sha256": "a7104d8533d8370ca36b7c63aa9c88328883105f730d62c496c75eee243879cb",
+      "generator": "deep_scan_animation_raster v1",
+      "generated_at": "2026-12-11T21:46:30+00:00"
+    },
+    {
+      "asset_id": "scene-005-background",
+      "scene_id": "scene-005",
+      "kind": "generated_local",
+      "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-005-background.png",
+      "source": "deterministic local raster from interstitial template",
+      "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+      "sha256": "1666831bb75102b9b173eaf6f837a102941541b6f7d9396577058d73edbf4004",
+      "generator": "deep_scan_animation_raster v1",
+      "generated_at": "2026-12-11T21:46:30+00:00"
+    }
+  ],
+  "warnings": [],
+  "generated_at": "2026-12-11T21:46:30+00:00"
+}

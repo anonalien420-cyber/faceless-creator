@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "deep_scan_scene_manifest",
+  "episode_id": "sample-animation-great-pyramid",
+  "format_profile": "documentary_animation",
+  "target_duration_seconds": 21.0,
+  "scenes": [
+    {
+      "scene_id": "scene-001",
+      "index": 1,
+      "duration_seconds": 4.0,
+      "narration_start": 0.0,
+      "narration_end": 4.0,
+      "visual_kind": "evidence_card",
+      "assets": [],
+      "evidence": {
+        "claim_ids": [
+          "C001"
+        ],
+        "basis": "documented",
+        "matched_tiers": [
+          "KNOWN"
+        ],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "qa_status": "pending"
+    },
+    {
+      "scene_id": "scene-002",
+      "index": 2,
+      "duration_seconds": 4.0,
+      "narration_start": 4.0,
+      "narration_end": 8.0,
+      "visual_kind": "map",
+      "assets": [],
+      "evidence": {
+        "claim_ids": [
+          "C002"
+        ],
+        "basis": "documented",
+        "matched_tiers": [
+          "KNOWN"
+        ],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "qa_status": "pending"
+    },
+    {
+      "scene_id": "scene-003",
+      "index": 3,
+      "duration_seconds": 5.0,
+      "narration_start": 8.0,
+      "narration_end": 13.0,
+      "visual_kind": "reconstruction",
+      "assets": [],
+      "evidence": {
+        "claim_ids": [],
+        "basis": "framing",
+        "matched_tiers": [],
+        "asserts_facts": false
+      },
+      "illustrative": true,
+      "qa_status": "pending"
+    },
+    {
+      "scene_id": "scene-004",
+      "index": 4,
+      "duration_seconds": 4.0,
+      "narration_start": 13.0,
+      "narration_end": 17.0,
+      "visual_kind": "interstitial",
+      "assets": [],
+      "evidence": {
+        "claim_ids": [],
+        "basis": "framing",
+        "matched_tiers": [],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "qa_status": "pending"
+    },
+    {
+      "scene_id": "scene-005",
+      "index": 5,
+      "duration_seconds": 4.0,
+      "narration_start": 17.0,
+      "narration_end": 21.0,
+      "visual_kind": "interstitial",
+      "assets": [],
+      "evidence": {
+        "claim_ids": [],
+        "basis": "framing",
+        "matched_tiers": [],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "qa_status": "pending"
+    }
+  ],
+  "generated_at": "2026-12-11T21:46:30+00:00"
+}

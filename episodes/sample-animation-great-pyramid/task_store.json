@@ -1,0 +1,769 @@
+{
+  "tasks": {
+    "anim-a2d54f890a": {
+      "id": "anim-a2d54f890a",
+      "kind": "task",
+      "stage": "storyboard",
+      "sender": "master_orchestrator",
+      "agent": "visual_agent",
+      "recipient": "visual_agent",
+      "project_id": "sample-animation-great-pyramid",
+      "instructions": "Scene breakdown / storyboard: split the approved script into scenes with evidence ids and narration alignment",
+      "required_input": [
+        "profile",
+        "run_dir"
+      ],
+      "expected_output": "storyboard.json + scene_manifest.json",
+      "priority": "normal",
+      "status": "completed",
+      "result": {
+        "status": "success",
+        "stage": "storyboard",
+        "agent": "visual_agent",
+        "task_id": "anim-a2d54f890a",
+        "outputs": {
+          "summary": "5 scene(s), 21.0s, profile documentary_animation",
+          "storyboard": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/storyboard.json",
+          "scene_manifest": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/scene_manifest.json",
+          "storyboard_doc": {
+            "schema_version": "1.0.0",
+            "kind": "deep_scan_storyboard",
+            "episode_id": "sample-animation-great-pyramid",
+            "topic": "How the Great Pyramid was built (SAMPLE episode)",
+            "format_profile": "documentary_animation",
+            "style_bible": {
+              "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/style_bible.json",
+              "version": 1
+            },
+            "created_at": "2026-12-11T21:46:30+00:00",
+            "narration": {
+              "mode": "tts_unavailable",
+              "audio": null,
+              "timings": null,
+              "duration": null
+            },
+            "output": {
+              "width": 1080,
+              "height": 1920,
+              "fps": 30,
+              "format": "short"
+            },
+            "target_duration_seconds": 21.0,
+            "scenes": [
+              {
+                "scene_id": "scene-001",
+                "index": 1,
+                "title": "Papyri on the plateau",
+                "script_segment": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+                "duration_seconds": 4.0,
+                "narration": {
+                  "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+                  "start": 0.0,
+                  "end": 4.0
+                },
+                "visual": {
+                  "description": "evidence_card scene 'Papyri on the plateau': papyri, limestone",
+                  "kind": "evidence_card",
+                  "camera": "static",
+                  "motion": "slow_zoom_in",
+                  "characters": []
+                },
+                "assets": [],
+                "style_profile": "documentary_animation",
+                "evidence": {
+                  "claim_ids": [
+                    "C001"
+                  ],
+                  "basis": "documented",
+                  "matched_tiers": [
+                    "KNOWN"
+                  ],
+                  "asserts_facts": false
+                },
+                "illustrative": false,
+                "uncertainty_label": "",
+                "captions": {
+                  "cues": [
+                    {
+                      "start": 0.0,
+                      "end": 0.8,
+                      "text": "The Wadi al-Jarf"
+                    },
+                    {
+                      "start": 0.8,
+                      "end": 1.6,
+                      "text": "papyri record crews"
+                    },
+                    {
+                      "start": 1.6,
+                      "end": 2.4,
+                      "text": "transporting limestone to"
+                    },
+                    {
+                      "start": 2.4,
+                      "end": 3.2,
+                      "text": "the pyramid of"
+                    },
+                    {
+                      "start": 3.2,
+                      "end": 4.0,
+                      "text": "Khufu at Giza."
+                    }
+                  ]
+                },
+                "qa_status": "pending"
+              },
+              {
+                "scene_id": "scene-002",
+                "index": 2,
+                "title": "A protected landscape",
+                "script_segment": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+                "duration_seconds": 4.0,
+                "narration": {
+                  "text": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+                  "start": 4.0,
+                  "end": 8.0
+                },
+                "visual": {
+                  "description": "map scene 'A protected landscape': Giza, Dahshur",
+                  "kind": "map",
+                  "camera": "slow_zoom_in",
+                  "motion": "slow_zoom_in",
+                  "characters": []
+                },
+                "assets": [],
+                "style_profile": "documentary_animation",
+                "evidence": {
+                  "claim_ids": [
+                    "C002"
+                  ],
+                  "basis": "documented",
+                  "matched_tiers": [
+                    "KNOWN"
+                  ],
+                  "asserts_facts": false
+                },
+                "illustrative": false,
+                "uncertainty_label": "",
+                "captions": {
+                  "cues": [
+                    {
+                      "start": 4.0,
+                      "end": 4.667,
+                      "text": "UNESCO lists the"
+                    },
+                    {
+                      "start": 4.667,
+                      "end": 5.333,
+                      "text": "pyramid fields from"
+                    },
+                    {
+                      "start": 5.333,
+                      "end": 6.0,
+                      "text": "Giza to Dahshur,"
+                    },
+                    {
+                      "start": 6.0,
+                      "end": 6.667,
+                      "text": "including the Great"
+                    },
+                    {
+                      "start": 6.667,
+                      "end": 7.333,
+                      "text": "Pyramid, as a"
+                    },
+                    {
+                      "start": 7.333,
+                      "end": 8.0,
+                      "text": "World Heritage site."
+                    }
+                  ]
+                },
+                "qa_status": "pending"
+              },
+              {
+                "scene_id": "scene-003",
+                "index": 3,
+                "title": "How did they move them?",
+                "script_segment": "For generations, researchers have asked how the blocks were moved into place. Ramps, sledges and water-slicked sand all appear in modern reconstructions of the work.",
+                "duration_seconds": 5.0,
+                "narration": {
+                  "text": "For generations, researchers have asked how the blocks were moved into place. Ramps, sledges and water-slicked sand all appear in modern reconstructions of the work.",
+                  "start": 8.0,
+                  "end": 13.0
+                },
+                "visual": {
+                  "description": "reconstruction scene 'How did they move them?': ramps, sledges",
+                  "kind": "reconstruction",
+                  "camera": "slow_zoom_out",
+                  "motion": "slow_zoom_in",
+                  "characters": []
+                },
+                "assets": [],
+                "style_profile": "documentary_animation",
+                "evidence": {
+                  "claim_ids": [],
+                  "basis": "framing",
+                  "matched_tiers": [],
+                  "asserts_facts": false
+                },
+                "illustrative": true,
+                "uncertainty_label": "ILLUSTRATIVE RECONSTRUCTION \u2014 not a photograph",
+                "captions": {
+                  "cues": [
+                    {
+                      "start": 8.0,
+                      "end": 8.556,
+                      "text": "For generations, researchers"
+                    },
+                    {
+                      "start": 8.556,
+                      "end": 9.111,
+                      "text": "have asked how"
+                    },
+                    {
+                      "start": 9.111,
+                      "end": 9.667,
+                      "text": "the blocks were"
+                    },
+                    {
+                      "start": 9.667,
+                      "end": 10.222,
+                      "text": "moved into place."
+                    },
+                    {
+                      "start": 10.222,
+                      "end": 10.778,
+                      "text": "Ramps, sledges and"
+                    },
+                    {
+                      "start": 10.778,
+                      "end": 11.333,
+                      "text": "water-slicked sand all"
+                    },
+                    {
+                      "start": 11.333,
+                      "end": 11.889,
+                      "text": "appear in modern"
+                    },
+                    {
+                      "start": 11.889,
+                      "end": 12.444,
+                      "text": "reconstructions of the"
+                    },
+                    {
+                      "start": 12.444,
+                      "end": 13.0,
+                      "text": "work."
+                    }
+                  ]
+                },
+                "qa_status": "pending"
+              },
+              {
+                "scene_id": "scene-004",
+                "index": 4,
+                "title": "Organized hands",
+                "script_segment": "Whatever the method, the crews worked with remarkable precision under organized conditions.",
+                "duration_seconds": 4.0,
+                "narration": {
+                  "text": "Whatever the method, the crews worked with remarkable precision under organized conditions.",
+                  "start": 13.0,
+                  "end": 17.0
+                },
+                "visual": {
+                  "description": "interstitial scene 'Organized hands': crews, precision",
+                  "kind": "interstitial",
+                  "camera": "pan_left",
+                  "motion": "slow_zoom_in",
+                  "characters": []
+                },
+                "assets": [],
+                "style_profile": "documentary_animation",
+                "evidence": {
+                  "claim_ids": [],
+                  "basis": "framing",
+                  "matched_tiers": [],
+                  "asserts_facts": false
+                },
+                "illustrative": false,
+                "uncertainty_label": "",
+                "captions": {
+                  "cues": [
+                    {
+                      "start": 13.0,
+                      "end": 14.0,
+                      "text": "Whatever the method,"
+                    },
+                    {
+                      "start": 14.0,
+                      "end": 15.0,
+                      "text": "the crews worked"
+                    },
+                    {
+                      "start": 15.0,
+                      "end": 16.0,
+                      "text": "with remarkable precision"
+                    },
+                    {
+                      "start": 16.0,
+                      "end": 17.0,
+                      "text": "under organized conditions."
+                    }
+                  ]
+                },
+                "qa_status": "pending"
+              },
+              {
+                "scene_id": "scene-005",
+                "index": 5,
+                "title": "What survives",
+                "script_segment": "Today the plateau draws visitors from every corner of the world, and the record that survives keeps the conversation going.",
+                "duration_seconds": 4.0,
+                "narration": {
+                  "text": "Today the plateau draws visitors from every corner of the world, and the record that survives keeps the conversation going.",
+                  "start": 17.0,
+                  "end": 21.0
+                },
+                "visual": {
+                  "description": "interstitial scene 'What survives': plateau, visitors",
+                  "kind": "interstitial",
+                  "camera": "pan_right",
+                  "motion": "slow_zoom_in",
+                  "characters": []
+                },
+                "assets": [],
+                "style_profile": "documentary_animation",
+                "evidence": {
+                  "claim_ids": [],
+                  "basis": "framing",
+                  "matched_tiers": [],
+                  "asserts_facts": false
+                },
+                "illustrative": false,
+                "uncertainty_label": "",
+                "captions": {
+                  "cues": [
+                    {
+                      "start": 17.0,
+                      "end": 17.571,
+                      "text": "Today the plateau"
+                    },
+                    {
+                      "start": 17.571,
+                      "end": 18.143,
+                      "text": "draws visitors from"
+                    },
+                    {
+                      "start": 18.143,
+                      "end": 18.714,
+                      "text": "every corner of"
+                    },
+                    {
+                      "start": 18.714,
+                      "end": 19.286,
+                      "text": "the world, and"
+                    },
+                    {
+                      "start": 19.286,
+                      "end": 19.857,
+                      "text": "the record that"
+                    },
+                    {
+                      "start": 19.857,
+                      "end": 20.429,
+                      "text": "survives keeps the"
+                    },
+                    {
+                      "start": 20.429,
+                      "end": 21.0,
+                      "text": "conversation going."
+                    }
+                  ]
+                },
+                "qa_status": "pending"
+              }
+            ],
+            "qa_status": "pending",
+            "qa_report": null
+          }
+        },
+        "summary": "5 scene(s), 21.0s, profile documentary_animation"
+      },
+      "depends_on": [],
+      "attempt": 1,
+      "created_at": "2026-12-11T21:46:30.260110+00:00",
+      "payload": {
+        "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "profile": "documentary_animation"
+      },
+      "history": [
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "recorded",
+          "status": "assigned"
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "in_progress",
+          "note": ""
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "completed",
+          "note": ""
+        }
+      ],
+      "updated_at": "2026-12-11T21:46:30+00:00",
+      "output_valid": true
+    },
+    "anim-2bf8216c7f": {
+      "id": "anim-2bf8216c7f",
+      "kind": "task",
+      "stage": "style_bible",
+      "sender": "master_orchestrator",
+      "agent": "visual_agent",
+      "recipient": "visual_agent",
+      "project_id": "sample-animation-great-pyramid",
+      "instructions": "Visual style bible: write the reusable style/character manifest",
+      "required_input": [
+        "profile",
+        "run_dir"
+      ],
+      "expected_output": "style_bible.json",
+      "priority": "normal",
+      "status": "completed",
+      "result": {
+        "status": "success",
+        "stage": "style_bible",
+        "agent": "visual_agent",
+        "task_id": "anim-2bf8216c7f",
+        "outputs": {
+          "summary": "style bible v1 with 0 character(s)",
+          "style_bible": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/style_bible.json"
+        },
+        "summary": "style bible v1 with 0 character(s)"
+      },
+      "depends_on": [
+        "anim-a2d54f890a"
+      ],
+      "attempt": 1,
+      "created_at": "2026-12-11T21:46:30.263240+00:00",
+      "payload": {
+        "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "profile": "documentary_animation"
+      },
+      "history": [
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "recorded",
+          "status": "assigned"
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "in_progress",
+          "note": ""
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "completed",
+          "note": ""
+        }
+      ],
+      "updated_at": "2026-12-11T21:46:30+00:00",
+      "output_valid": true
+    },
+    "anim-25f2da0323": {
+      "id": "anim-25f2da0323",
+      "kind": "task",
+      "stage": "animation_assets",
+      "sender": "master_orchestrator",
+      "agent": "visual_agent",
+      "recipient": "visual_agent",
+      "project_id": "sample-animation-great-pyramid",
+      "instructions": "Animation asset generation: generate provenance-tracked scene assets",
+      "required_input": [
+        "profile",
+        "run_dir"
+      ],
+      "expected_output": "assets/*.png + asset_registry.json",
+      "priority": "normal",
+      "status": "completed",
+      "result": {
+        "status": "success",
+        "stage": "animation_assets",
+        "agent": "visual_agent",
+        "task_id": "anim-25f2da0323",
+        "outputs": {
+          "summary": "5 asset(s): 5 generated_local",
+          "assets": 5,
+          "warnings": []
+        },
+        "summary": "5 asset(s): 5 generated_local"
+      },
+      "depends_on": [
+        "anim-2bf8216c7f"
+      ],
+      "attempt": 1,
+      "created_at": "2026-12-11T21:46:30.267142+00:00",
+      "payload": {
+        "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "profile": "documentary_animation"
+      },
+      "history": [
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "recorded",
+          "status": "assigned"
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "in_progress",
+          "note": ""
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "completed",
+          "note": ""
+        }
+      ],
+      "updated_at": "2026-12-11T21:46:30+00:00",
+      "output_valid": true
+    },
+    "anim-62c4fae2b9": {
+      "id": "anim-62c4fae2b9",
+      "kind": "task",
+      "stage": "animation_render",
+      "sender": "master_orchestrator",
+      "agent": "visual_agent",
+      "recipient": "visual_agent",
+      "project_id": "sample-animation-great-pyramid",
+      "instructions": "Animation render: render the cut, integrate narration/music/captions",
+      "required_input": [
+        "profile",
+        "run_dir"
+      ],
+      "expected_output": "animation.mp4 + captions.ass/.srt",
+      "priority": "high",
+      "status": "completed",
+      "result": {
+        "status": "success",
+        "stage": "animation_render",
+        "agent": "visual_agent",
+        "task_id": "anim-62c4fae2b9",
+        "outputs": {
+          "summary": "rendered animation.mp4 (21.0s, 1080x1920), narration mode tts_unavailable",
+          "video": "/home/user/faceless-creator/episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/animation.mp4",
+          "duration": 21.0,
+          "narration_mode": "tts_unavailable"
+        },
+        "summary": "rendered animation.mp4 (21.0s, 1080x1920), narration mode tts_unavailable"
+      },
+      "depends_on": [
+        "anim-25f2da0323"
+      ],
+      "attempt": 1,
+      "created_at": "2026-12-11T21:46:30.982506+00:00",
+      "payload": {
+        "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "profile": "documentary_animation"
+      },
+      "history": [
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "recorded",
+          "status": "assigned"
+        },
+        {
+          "at": "2026-12-11T21:46:30+00:00",
+          "event": "in_progress",
+          "note": ""
+        },
+        {
+          "at": "2026-12-11T21:46:43+00:00",
+          "event": "completed",
+          "note": ""
+        }
+      ],
+      "updated_at": "2026-12-11T21:46:43+00:00",
+      "output_valid": true
+    },
+    "anim-6cb0347e23": {
+      "id": "anim-6cb0347e23",
+      "kind": "task",
+      "stage": "visual_qa",
+      "sender": "master_orchestrator",
+      "agent": "visual_agent",
+      "recipient": "visual_agent",
+      "project_id": "sample-animation-great-pyramid",
+      "instructions": "Visual & audio QA: run every visual QA check; failure queues rework",
+      "required_input": [
+        "profile",
+        "run_dir"
+      ],
+      "expected_output": "animation_qa.json",
+      "priority": "high",
+      "status": "completed",
+      "result": {
+        "status": "success",
+        "stage": "visual_qa",
+        "agent": "visual_agent",
+        "task_id": "anim-6cb0347e23",
+        "outputs": {
+          "summary": "QA PASS \u2014 17/17 checks, 1 warning(s)",
+          "report": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/animation_qa.json",
+          "overall": "pass",
+          "qa_report": {
+            "kind": "deep_scan_animation_qa",
+            "episode_id": "sample-animation-great-pyramid",
+            "overall": "pass",
+            "checks": [
+              {
+                "check": "scene_coverage",
+                "ok": true,
+                "severity": "error",
+                "detail": "all 6 script sentence(s) covered"
+              },
+              {
+                "check": "script_scene_alignment",
+                "ok": true,
+                "severity": "error",
+                "detail": "all 5 scene segment(s) are verbatim script slices"
+              },
+              {
+                "check": "missing_assets",
+                "ok": true,
+                "severity": "error",
+                "detail": "all assets present and hashed across 5 scene(s)"
+              },
+              {
+                "check": "duration",
+                "ok": true,
+                "severity": "error",
+                "detail": "timeline consistent at 21.0s across 5 scene(s)"
+              },
+              {
+                "check": "narration_alignment",
+                "ok": true,
+                "severity": "error",
+                "detail": "narration segments coherent through 21.0s (mode=tts_unavailable)"
+              },
+              {
+                "check": "captions",
+                "ok": true,
+                "severity": "error",
+                "detail": "31 caption cue(s) in ASS+SRT, within the timeline"
+              },
+              {
+                "check": "audio",
+                "ok": true,
+                "severity": "warning",
+                "detail": "no narration track (mode=tts_unavailable): kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+              },
+              {
+                "check": "factual_traceability",
+                "ok": true,
+                "severity": "error",
+                "detail": "every factual visual traces to the ledger across 5 scene(s)"
+              },
+              {
+                "check": "video_output",
+                "ok": true,
+                "severity": "error",
+                "detail": "valid MP4 1080x1920 at 21.00s with audio track: True"
+              },
+              {
+                "check": "continuity:style_bible_present",
+                "ok": true,
+                "severity": "error",
+                "detail": "bible v1 for episode 'sample-animation-great-pyramid'"
+              },
+              {
+                "check": "continuity:style_bible_profile",
+                "ok": true,
+                "severity": "error",
+                "detail": "bible profile 'documentary_animation' vs storyboard 'documentary_animation'"
+              },
+              {
+                "check": "continuity:format_profile_known",
+                "ok": true,
+                "severity": "error",
+                "detail": "Documentary Animation"
+              },
+              {
+                "check": "continuity:scene_style_profiles",
+                "ok": true,
+                "severity": "error",
+                "detail": "all 5 scene(s) match the bible profile"
+              },
+              {
+                "check": "continuity:characters_registered",
+                "ok": true,
+                "severity": "error",
+                "detail": "all characters registered (none)"
+              },
+              {
+                "check": "continuity:camera_vocabulary",
+                "ok": true,
+                "severity": "error",
+                "detail": "camera moves within Documentary Animation vocabulary"
+              },
+              {
+                "check": "continuity:palette_defined",
+                "ok": true,
+                "severity": "error",
+                "detail": "5 palette colour(s)"
+              },
+              {
+                "check": "continuity:original_artwork_rule",
+                "ok": true,
+                "severity": "error",
+                "detail": "bible forbids copyrighted characters and copied creator artwork"
+              }
+            ],
+            "failed": [],
+            "warnings": [
+              {
+                "check": "audio",
+                "detail": "no narration track (mode=tts_unavailable): kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+              }
+            ],
+            "narration_mode": "tts_unavailable",
+            "video": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/animation.mp4",
+            "generated_at": "2026-12-11T21:46:43+00:00"
+          }
+        },
+        "summary": "QA PASS \u2014 17/17 checks, 1 warning(s)"
+      },
+      "depends_on": [
+        "anim-62c4fae2b9"
+      ],
+      "attempt": 1,
+      "created_at": "2026-12-11T21:46:43.922594+00:00",
+      "payload": {
+        "run_dir": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01",
+        "profile": "documentary_animation"
+      },
+      "history": [
+        {
+          "at": "2026-12-11T21:46:43+00:00",
+          "event": "recorded",
+          "status": "assigned"
+        },
+        {
+          "at": "2026-12-11T21:46:43+00:00",
+          "event": "in_progress",
+          "note": ""
+        },
+        {
+          "at": "2026-12-11T21:46:43+00:00",
+          "event": "completed",
+          "note": ""
+        }
+      ],
+      "updated_at": "2026-12-11T21:46:43+00:00",
+      "output_valid": true
+    }
+  },
+  "updated_at": "2026-12-11T21:46:43+00:00"
+}

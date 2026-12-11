@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Animation Department (Issue #22)
+
+- New additive `src/animation/` package: versioned storyboard/scene schema
+  (`schemas/storyboard.schema.json` + `src/animation/schemas.py`), five
+  format profiles/skills (documentary animation, stickman explainer,
+  historical storytelling, educational explainer, character consistency),
+  reusable style/character bible, provenance-tracked asset generation
+  (stdlib PNG raster, $0), local ffmpeg renderer with capability reporting,
+  narration/music/captions integration reusing `src/video.py`, and a
+  10-check visual QA gate.
+- `faceless deepscan animate [--profile …] [--step …] [--approve]
+  [--publish-prep] [--capabilities]` runs the pipeline; every stage task is
+  recorded in the existing TaskStore against the existing `visual_agent`
+  (Video Production department). Failed QA queues a rework task and never
+  overwrites a run; accepted runs are hash-locked.
+- Human approval stays mandatory; publish prep is a dry-run plan and
+  `UPLOAD_ENABLED` remains the upload lock. No paid dependency, zero network
+  calls on the baseline path.
+- Offline sample episode: `python -m src.animation.sample` →
+  `episodes/sample-animation-great-pyramid/` (validated storyboard, scene
+  manifest, style bible, assets, captions, QA report, 21s 1080×1920 MP4).
+- Docs: `docs/animation-department-audit.md`,
+  `docs/animation-implementation-plan.md`.
+
 ## Unreleased — production fixes
 
 - Daily artifact upload uses `data/videos_long`, `data/videos_short`, thumbnails, QA reports, the review queue, and the run log. The job fails when no MP4 is produced. Retention is 14 days.

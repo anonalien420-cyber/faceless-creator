@@ -74,7 +74,7 @@ rewritten.
 | Failed QA → rework task; accepted outputs immutable | `pipeline.py` + TaskStore; `accepted.json` marker; versioned run dirs |
 | Human approval mandatory; upload disabled | review queue entries in `project.add_approval`; animation package never imports `src.upload` |
 
-## Test plan (`tests/test_animation_department.py`, plus focused modules)
+## Test plan (`tests/test_animation_schemas.py` + `tests/test_animation_pipeline.py`)
 
 1. **Schemas** — valid storyboard passes; every required field missing →
    specific error; unknown `schema_version` rejected; JSON Schema validates the
