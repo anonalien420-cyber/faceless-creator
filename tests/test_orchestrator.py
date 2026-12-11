@@ -616,9 +616,17 @@ class CliTests(unittest.TestCase):
 
     def test_real_mode_research_only_run_is_recorded(self):
         from src.orchestrator.main import main
+        # BOTH network hooks must be stubbed, not just Wikipedia. Leaving
+        # collect_providers live made this test depend on whether the runner
+        # had egress: offline it stopped at awaiting_human, online the provider
+        # records pushed it on to "running". Same isolation rule the agents
+        # follow — a test may never reach the network implicitly.
         with mock.patch("src.orchestrator.adapters.RealAdapters.research",
                         return_value={"topic": "x", "provider": "none", "facts": [],
-                                      "sources": [], "queries_tried": []}):
+                                      "sources": [], "queries_tried": []}), \
+                mock.patch("src.orchestrator.adapters.RealAdapters.collect_providers",
+                           return_value={"records": [], "counts": {},
+                                         "unavailable": {}, "providers": []}):
             code = main(["start", "--topic", "an impossible topic", "--root", self.tmp,
                          "--max-stages", "2"])
         self.assertEqual(code, 0)  # needs_human is not a crash

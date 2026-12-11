@@ -163,6 +163,46 @@ class AdapterContractTests(unittest.TestCase):
             self.assertTrue(hasattr(SimulatedAdapters, hook), hook)
 
 
+class TestSuiteHermeticityTests(unittest.TestCase):
+    """Tests must not depend on the runner's network either.
+
+    `test_real_mode_research_only_run_is_recorded` used to stub only the
+    Wikipedia layer, leaving `collect_providers` live. It passed in an
+    egress-blocked sandbox and failed on GitHub's runner, where providers
+    answered and the project advanced past `awaiting_human` to `running` —
+    the test asserted the offline outcome. This scans the test files for the
+    same mistake: patching `RealAdapters.research` without also patching the
+    provider hook.
+    """
+
+    def _test_files(self):
+        root = os.path.dirname(os.path.abspath(__file__))
+        return [os.path.join(root, f) for f in sorted(os.listdir(root))
+                if f.endswith(".py")]
+
+    def test_unstubbed_provider_calls_are_flagged(self):
+        offenders = []
+        for path in self._test_files():
+            with open(path, encoding="utf-8") as fh:
+                source = fh.read()
+            if "RealAdapters.research" not in source:
+                continue
+            # Every file that stubs the wiki layer must also stub providers.
+            if "collect_providers" not in source:
+                offenders.append(os.path.basename(path))
+        self.assertEqual(
+            offenders, [],
+            "these tests stub RealAdapters.research without stubbing the "
+            f"provider hook, so their result depends on egress: {offenders}")
+
+    def test_the_isolation_harness_restores_network_hooks(self):
+        # Guard the guard: if the trap leaked, later tests would fail oddly.
+        self.assertIs(providers_mod.fetch_json, self._original_fetch)
+
+    def setUp(self):
+        self._original_fetch = providers_mod.fetch_json
+
+
 class AgentLayerHasNoNetworkTests(unittest.TestCase):
     """Static proof: no agent module calls a network module directly."""
 
