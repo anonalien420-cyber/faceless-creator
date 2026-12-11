@@ -527,7 +527,7 @@ def main(argv=None) -> int:
                                  "status", "resume", "pause", "cancel", "approve",
                                  "approve-production", "list", "dashboard", "tick",
                                  "produce", "departments", "tasks", "revise",
-                                 "rework", "feedback", "providers"],
+                                 "rework", "feedback", "providers", "animate"],
                         help="orchestrator command")
     parser.add_argument("--project", default="", help="project id")
     parser.add_argument("--project-id", default="", help="explicit new project id")
@@ -579,6 +579,25 @@ def main(argv=None) -> int:
     parser.add_argument("--report", action="store_true",
                         help="discover: print the research report at the end")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--profile", default="documentary_animation",
+                        help="animate: format profile (documentary_animation, "
+                             "stickman_explainer, historical_storytelling, "
+                             "educational_explainer, character_consistency)")
+    parser.add_argument("--step", default="",
+                        choices=["", "storyboard", "style_bible",
+                                 "animation_assets", "animation_render",
+                                 "visual_qa"],
+                        help="animate: run a single step (default: all)")
+    parser.add_argument("--approve", action="store_true",
+                        help="animate: record the human acceptance of the "
+                             "latest QA-passed animation run")
+    parser.add_argument("--publish-prep", action="store_true",
+                        help="animate: print the dry-run publish plan "
+                             "(never uploads)")
+    parser.add_argument("--capabilities", action="store_true",
+                        help="animate: print the animation capability report")
+    parser.add_argument("--narration-audio", default="",
+                        help="animate: optional narration track to integrate")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--no-worker", action="store_true",
@@ -727,6 +746,93 @@ def cmd_produce(args) -> int:
     return 0 if status["retention_ok"] or not args.run else 1
 
 
+def cmd_animate(args) -> int:
+    """Run the additive Animation Department pipeline for one project.
+
+    Offline by default: storyboard -> style bible -> assets -> render ->
+    visual QA, all recorded in the shared TaskStore. A passing run lands in
+    the existing human review queue; publishing stays a dry-run plan.
+    """
+    from src.animation.capabilities import capability_summary
+    from src.animation.pipeline import (
+        ANIMATION_STAGES,
+        AnimationInputError,
+        AnimationPipeline,
+    )
+
+    project = None
+    try:
+        project = find_project(args.project, root=args.root)
+    except FileNotFoundError:
+        if not args.capabilities:
+            print("error: no project found — start one with "
+                  "`faceless deepscan start --topic ...` first",
+                  file=sys.stderr)
+            return 2
+    if args.capabilities:
+        adapters = _adapters(project) if project is not None else None
+        print(capability_summary(adapters))
+        return 0
+    if project is None:
+        return 2
+
+    adapters = _adapters(project)
+    try:
+        pipeline = AnimationPipeline(
+            project, format_profile=args.profile,
+            output_format=args.format or "", adapters=adapters,
+            root=args.root)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.approve:
+        try:
+            accepted = pipeline.approve(by="human",
+                                        note=args.note or "cli approve")
+        except AnimationInputError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(f"accepted: {accepted['run_dir']}")
+        print(f"  video sha256 {accepted['video_sha256'][:16]}…")
+        print("  upload remains disabled (UPLOAD_ENABLED unset); publish "
+              "with `animate --publish-prep` to see the dry-run plan")
+        return 0
+
+    if args.publish_prep:
+        plan = pipeline.publish_plan()
+        print(json.dumps(plan, indent=2))
+        return 0
+
+    steps = (args.step,) if args.step else ANIMATION_STAGES
+    try:
+        report = pipeline.run(
+            steps=steps,
+            narration_audio=args.narration_audio or None)
+    except AnimationInputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"animation run: {report['run_dir']}")
+    for stage, outputs in report["steps"].items():
+        print(f"  {stage:<18} {outputs.get('summary', '')}")
+    qa = report.get("qa")
+    if qa:
+        print(f"  QA: {qa['overall']} "
+              f"({len(qa['checks']) - len(qa['failed'])}/{len(qa['checks'])} "
+              "checks)")
+        for warning in qa.get("warnings") or []:
+            print(f"    warning [{warning['check']}]: {warning['detail']}")
+        for failed in qa.get("failed") or []:
+            print(f"    FAILED: {failed}")
+    blockers = [b for b in (project.state.get("blockers") or [])
+                if b.get("stage") == "visual_qa"]
+    for blocker in blockers:
+        print(f"  human review: {blocker.get('reason', '')[:120]}")
+    if qa and qa["overall"] != "pass":
+        return 1
+    return 0
+
+
 def _sim_args(args):
     args.simulate = True
     args.command = "start"
@@ -755,6 +861,7 @@ HANDLERS = {
     "rework": cmd_rework,
     "feedback": cmd_feedback,
     "providers": cmd_providers,
+    "animate": cmd_animate,
 }
 
 
