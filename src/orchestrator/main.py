@@ -733,10 +733,6 @@ def _sim_args(args):
     return args
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
-
 HANDLERS = {
     "doctor": cmd_doctor,
     "start": cmd_start,
@@ -760,3 +756,7 @@ HANDLERS = {
     "feedback": cmd_feedback,
     "providers": cmd_providers,
 }
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

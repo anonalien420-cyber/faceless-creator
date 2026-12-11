@@ -321,6 +321,27 @@ class CliSurfaceTests(unittest.TestCase):
         module = importlib.import_module(cli.COMMANDS["deepscan"])
         self.assertTrue(callable(getattr(module, "main", None)))
 
+    def test_the_module_entry_point_actually_executes(self):
+        """Run the CLI as a subprocess: importing a module does not prove that
+        its `python -m` entry point works.
+
+        A module-level table defined BELOW the `if __name__ == "__main__"`
+        guard raises NameError only on real execution. Import-only tests
+        cannot see that, so this one shells out.
+        """
+        import subprocess
+        import sys
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for argv in (["-m", "src.orchestrator.main", "providers"],
+                     ["-m", "src.orchestrator.main", "departments"],
+                     ["-m", "src.cli", "deepscan", "departments"]):
+            result = subprocess.run([sys.executable, *argv], cwd=root,
+                                    capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0,
+                             f"{' '.join(argv)} failed: "
+                             f"{(result.stderr or '')[-400:]}")
+            self.assertNotIn("NameError", result.stderr, ' '.join(argv))
+
     def test_every_documented_orchestrator_command_is_reachable(self):
         from src import cli
         from src.orchestrator import main as orch_main
