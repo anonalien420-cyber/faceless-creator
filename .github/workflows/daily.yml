@@ -111,6 +111,7 @@ jobs:
             data/videos_short/**/*.ass
             data/videos_long/**/*.srt
             data/videos_short/**/*.srt
+            data/run_outputs_manifest.json
       - name: Upload run outputs
         if: always()
         uses: actions/upload-artifact@v4
@@ -132,4 +133,5 @@ jobs:
             data/videos_short/**
             data/**/*.ass
             data/**/*.srt
+            data/run_outputs_manifest.json
             episodes/**

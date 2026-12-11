@@ -517,7 +517,6 @@ def cmd_tick(args) -> int:
         print("no running productions to advance")
     return 0
 
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="faceless deepscan",
@@ -589,30 +588,7 @@ def main(argv=None) -> int:
     if not args.command:
         parser.print_help()
         return 0
-    handlers = {
-        "doctor": cmd_doctor,
-        "start": cmd_start,
-        "sim": lambda a: cmd_start(_sim_args(a)),
-        "discover": cmd_discover,
-        "topics": cmd_topics,
-        "status": cmd_status,
-        "resume": cmd_control,
-        "pause": cmd_control,
-        "cancel": cmd_control,
-        "approve": cmd_approve,
-        "approve-production": cmd_approve_production,
-        "list": cmd_list,
-        "dashboard": cmd_dashboard,
-        "tick": cmd_tick,
-        "produce": cmd_produce,
-        "departments": cmd_departments,
-        "tasks": cmd_tasks,
-        "revise": cmd_revise,
-        "rework": cmd_rework,
-        "feedback": cmd_feedback,
-        "providers": cmd_providers,
-    }
-    return handlers[args.command](args)
+    return HANDLERS[args.command](args)
 
 
 def cmd_providers(args) -> int:
@@ -759,3 +735,28 @@ def _sim_args(args):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+HANDLERS = {
+    "doctor": cmd_doctor,
+    "start": cmd_start,
+    "sim": lambda a: cmd_start(_sim_args(a)),
+    "discover": cmd_discover,
+    "topics": cmd_topics,
+    "status": cmd_status,
+    "resume": cmd_control,
+    "pause": cmd_control,
+    "cancel": cmd_control,
+    "approve": cmd_approve,
+    "approve-production": cmd_approve_production,
+    "list": cmd_list,
+    "dashboard": cmd_dashboard,
+    "tick": cmd_tick,
+    "produce": cmd_produce,
+    "departments": cmd_departments,
+    "tasks": cmd_tasks,
+    "revise": cmd_revise,
+    "rework": cmd_rework,
+    "feedback": cmd_feedback,
+    "providers": cmd_providers,
+}

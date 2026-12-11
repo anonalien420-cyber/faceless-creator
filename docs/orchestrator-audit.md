@@ -181,3 +181,29 @@ report, and populates departments and the task store with all ten contract
 fields per task; `publish_prep` produces a `dry_run` plan with `public=False`
 that a simulation can never clear. Each agent's adapter call is asserted
 individually, so "connected" means *called*, not merely *available*.
+
+## 7. Merge with PR #20 (main @ 0bcf380), 2026-12-11
+
+PR #20 (`deepscan/production-fixes`) merged to main as `0bcf380` while this
+branch was open. The merge was clean at the file level — PR #20 changed 32
+files and PR #21 changed 49, with **zero direct overlap** — but a clean merge
+hid three silent losses that only a content check could find:
+
+| Loss | Why it happened | Repair |
+| --- | --- | --- |
+| `faceless deepscan` CLI entry vanished from `src/cli.py` | PR #20 never touched `cli.py`, so git kept main's unmodified version and dropped PR #21's *additive* line with no conflict marker | Entry restored; a regression test now asserts it exists |
+| `data/run_outputs_manifest.json` dropped from the CI artifact uploads | `.github/workflows/daily.yml` was rewritten by PR #20 (artifact blocks consolidated 3 → 2) and the manifest paths went with the old blocks | Restored to both remaining uploads, so the retention/checksum proof is still published |
+| PR #21's `script_review_required` assertion contradicted main | PR #20 deliberately flipped `config.yaml` to `script_review_required: true` | **No repair — main wins.** `config.yaml` and its test now agree on `true`; PR #21's `assertFalse` was obsolete |
+
+The lesson is recorded in the test suite: `CliSurfaceTests` asserts the
+`deepscan` command is registered and that every documented orchestrator
+subcommand is in `HANDLERS`. `test_commands_map_to_importable_modules` could
+never catch this class of loss because it only iterates what is *present*.
+
+`HANDLERS` was lifted from a local dict inside `main()` to a module-level table
+so the dispatch surface is introspectable by that test.
+
+Both PRs' functionality is verified present after the merge: PR #20's
+`archival.py` / `episode.py` / `credits.py` / `pronounce.py` / episode schema /
+music bed and the reworked video-narrate-upload path; PR #21's whole
+`src/orchestrator` package, `run_outputs`, and the stabilization work.

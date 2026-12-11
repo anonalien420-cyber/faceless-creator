@@ -302,6 +302,35 @@ class DepartmentIntegrationTests(unittest.TestCase):
             self.assertTrue(departments.department_of(agent))
 
 
+class CliSurfaceTests(unittest.TestCase):
+    """PR #21's CLI surface must survive every future merge.
+
+    A merge once silently dropped the `deepscan` entry because the other side
+    had not touched cli.py: git kept their (unmodified) version and PR #21's
+    additive line vanished with no conflict marker. `test_commands_map_to_
+    importable_modules` could not catch it because it only iterates what is
+    PRESENT. This asserts the entry exists.
+    """
+
+    def test_deepscan_command_is_registered_and_importable(self):
+        import importlib
+
+        from src import cli
+        self.assertIn("deepscan", cli.COMMANDS,
+                      "the faceless deepscan CLI entry was dropped")
+        module = importlib.import_module(cli.COMMANDS["deepscan"])
+        self.assertTrue(callable(getattr(module, "main", None)))
+
+    def test_every_documented_orchestrator_command_is_reachable(self):
+        from src import cli
+        from src.orchestrator import main as orch_main
+        self.assertEqual(cli.COMMANDS["deepscan"], "src.orchestrator.main")
+        # The subcommands the PR body documents must all dispatch.
+        for name in ("departments", "tasks", "revise", "rework", "feedback",
+                     "produce", "providers"):
+            self.assertIn(name, orch_main.HANDLERS, f"{name} missing")
+
+
 class LiveEndToEndTests(unittest.TestCase):
     """The REAL adapters. Skipped with a visible reason if egress is blocked."""
 
