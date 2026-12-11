@@ -1,0 +1,43 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DejaVu Sans,72,&H00FFFFFF,&H0005CBFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,2,60,60,510,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.70,Default,,0,0,0,,The Wadi al-Jarf
+Dialogue: 0,0:00:00.70,0:00:01.40,Default,,0,0,0,,papyri record crews
+Dialogue: 0,0:00:01.40,0:00:02.10,Default,,0,0,0,,transporting limestone to
+Dialogue: 0,0:00:02.10,0:00:02.80,Default,,0,0,0,,the pyramid of
+Dialogue: 0,0:00:02.80,0:00:03.50,Default,,0,0,0,,Khufu at Giza.
+Dialogue: 0,0:00:03.50,0:00:04.20,Default,,0,0,0,,UNESCO lists the
+Dialogue: 0,0:00:04.20,0:00:04.90,Default,,0,0,0,,pyramid fields from
+Dialogue: 0,0:00:04.90,0:00:05.60,Default,,0,0,0,,Giza to Dahshur,
+Dialogue: 0,0:00:05.60,0:00:06.30,Default,,0,0,0,,including the Great
+Dialogue: 0,0:00:06.30,0:00:07.00,Default,,0,0,0,,Pyramid, as a
+Dialogue: 0,0:00:07.00,0:00:07.70,Default,,0,0,0,,World Heritage site.
+Dialogue: 0,0:00:07.70,0:00:08.40,Default,,0,0,0,,For generations, researchers
+Dialogue: 0,0:00:08.40,0:00:09.10,Default,,0,0,0,,have asked how
+Dialogue: 0,0:00:09.10,0:00:09.80,Default,,0,0,0,,the blocks were
+Dialogue: 0,0:00:09.80,0:00:10.50,Default,,0,0,0,,moved into place.
+Dialogue: 0,0:00:10.50,0:00:11.20,Default,,0,0,0,,Ramps, sledges and
+Dialogue: 0,0:00:11.20,0:00:11.90,Default,,0,0,0,,water-slicked sand all
+Dialogue: 0,0:00:11.90,0:00:12.60,Default,,0,0,0,,appear in modern
+Dialogue: 0,0:00:12.60,0:00:13.30,Default,,0,0,0,,reconstructions of the
+Dialogue: 0,0:00:13.30,0:00:14.00,Default,,0,0,0,,work. Whatever the
+Dialogue: 0,0:00:14.00,0:00:14.70,Default,,0,0,0,,method, the crews
+Dialogue: 0,0:00:14.70,0:00:15.40,Default,,0,0,0,,worked with remarkable
+Dialogue: 0,0:00:15.40,0:00:16.10,Default,,0,0,0,,precision under organized
+Dialogue: 0,0:00:16.10,0:00:16.80,Default,,0,0,0,,conditions. Today the
+Dialogue: 0,0:00:16.80,0:00:17.50,Default,,0,0,0,,plateau draws visitors
+Dialogue: 0,0:00:17.50,0:00:18.20,Default,,0,0,0,,from every corner
+Dialogue: 0,0:00:18.20,0:00:18.90,Default,,0,0,0,,of the world,
+Dialogue: 0,0:00:18.90,0:00:19.60,Default,,0,0,0,,and the record
+Dialogue: 0,0:00:19.60,0:00:20.30,Default,,0,0,0,,that survives keeps
+Dialogue: 0,0:00:20.30,0:00:21.00,Default,,0,0,0,,the conversation going.

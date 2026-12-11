@@ -1,0 +1,431 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "deep_scan_storyboard",
+  "episode_id": "sample-animation-great-pyramid",
+  "topic": "How the Great Pyramid was built (SAMPLE episode)",
+  "format_profile": "documentary_animation",
+  "style_bible": {
+    "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/style_bible.json",
+    "version": 1
+  },
+  "created_at": "2026-12-11T21:46:30+00:00",
+  "narration": {
+    "mode": "tts_unavailable",
+    "audio": null,
+    "timings": null,
+    "duration": null,
+    "reason": "kokoro + soundfile not installed and the model weights are unreachable offline; narration.mode stays 'tts_unavailable' and QA reports it as a warning"
+  },
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "format": "short"
+  },
+  "target_duration_seconds": 21.0,
+  "scenes": [
+    {
+      "scene_id": "scene-001",
+      "index": 1,
+      "title": "Papyri on the plateau",
+      "script_segment": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+      "duration_seconds": 4.0,
+      "narration": {
+        "text": "The Wadi al-Jarf papyri record crews transporting limestone to the pyramid of Khufu at Giza.",
+        "start": 0.0,
+        "end": 4.0
+      },
+      "visual": {
+        "description": "evidence_card scene 'Papyri on the plateau': papyri, limestone",
+        "kind": "evidence_card",
+        "camera": "static",
+        "motion": "slow_zoom_in",
+        "characters": []
+      },
+      "assets": [
+        {
+          "asset_id": "scene-001-background",
+          "scene_id": "scene-001",
+          "kind": "generated_local",
+          "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-001-background.png",
+          "source": "deterministic local raster from evidence_card template",
+          "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+          "sha256": "1259335f766a82fde6d7ea5d1a3550bbe9c203552c86b0cc3243ade050bb280d",
+          "generator": "deep_scan_animation_raster v1",
+          "generated_at": "2026-12-11T21:46:30+00:00"
+        }
+      ],
+      "style_profile": "documentary_animation",
+      "evidence": {
+        "claim_ids": [
+          "C001"
+        ],
+        "basis": "documented",
+        "matched_tiers": [
+          "KNOWN"
+        ],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "uncertainty_label": "",
+      "captions": {
+        "cues": [
+          {
+            "start": 0.0,
+            "end": 0.8,
+            "text": "The Wadi al-Jarf"
+          },
+          {
+            "start": 0.8,
+            "end": 1.6,
+            "text": "papyri record crews"
+          },
+          {
+            "start": 1.6,
+            "end": 2.4,
+            "text": "transporting limestone to"
+          },
+          {
+            "start": 2.4,
+            "end": 3.2,
+            "text": "the pyramid of"
+          },
+          {
+            "start": 3.2,
+            "end": 4.0,
+            "text": "Khufu at Giza."
+          }
+        ]
+      },
+      "qa_status": "passed"
+    },
+    {
+      "scene_id": "scene-002",
+      "index": 2,
+      "title": "A protected landscape",
+      "script_segment": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+      "duration_seconds": 4.0,
+      "narration": {
+        "text": "UNESCO lists the pyramid fields from Giza to Dahshur, including the Great Pyramid, as a World Heritage site.",
+        "start": 4.0,
+        "end": 8.0
+      },
+      "visual": {
+        "description": "map scene 'A protected landscape': Giza, Dahshur",
+        "kind": "map",
+        "camera": "slow_zoom_in",
+        "motion": "slow_zoom_in",
+        "characters": []
+      },
+      "assets": [
+        {
+          "asset_id": "scene-002-background",
+          "scene_id": "scene-002",
+          "kind": "generated_local",
+          "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-002-background.png",
+          "source": "deterministic local raster from map template",
+          "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+          "sha256": "885e3ae795cb7d4a1391064b23e4bc5a84cd35ec13e2775f8e929812a6f8203d",
+          "generator": "deep_scan_animation_raster v1",
+          "generated_at": "2026-12-11T21:46:30+00:00"
+        }
+      ],
+      "style_profile": "documentary_animation",
+      "evidence": {
+        "claim_ids": [
+          "C002"
+        ],
+        "basis": "documented",
+        "matched_tiers": [
+          "KNOWN"
+        ],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "uncertainty_label": "",
+      "captions": {
+        "cues": [
+          {
+            "start": 4.0,
+            "end": 4.667,
+            "text": "UNESCO lists the"
+          },
+          {
+            "start": 4.667,
+            "end": 5.333,
+            "text": "pyramid fields from"
+          },
+          {
+            "start": 5.333,
+            "end": 6.0,
+            "text": "Giza to Dahshur,"
+          },
+          {
+            "start": 6.0,
+            "end": 6.667,
+            "text": "including the Great"
+          },
+          {
+            "start": 6.667,
+            "end": 7.333,
+            "text": "Pyramid, as a"
+          },
+          {
+            "start": 7.333,
+            "end": 8.0,
+            "text": "World Heritage site."
+          }
+        ]
+      },
+      "qa_status": "passed"
+    },
+    {
+      "scene_id": "scene-003",
+      "index": 3,
+      "title": "How did they move them?",
+      "script_segment": "For generations, researchers have asked how the blocks were moved into place. Ramps, sledges and water-slicked sand all appear in modern reconstructions of the work.",
+      "duration_seconds": 5.0,
+      "narration": {
+        "text": "For generations, researchers have asked how the blocks were moved into place. Ramps, sledges and water-slicked sand all appear in modern reconstructions of the work.",
+        "start": 8.0,
+        "end": 13.0
+      },
+      "visual": {
+        "description": "reconstruction scene 'How did they move them?': ramps, sledges",
+        "kind": "reconstruction",
+        "camera": "slow_zoom_out",
+        "motion": "slow_zoom_in",
+        "characters": []
+      },
+      "assets": [
+        {
+          "asset_id": "scene-003-background",
+          "scene_id": "scene-003",
+          "kind": "generated_local",
+          "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-003-background.png",
+          "source": "deterministic local raster from reconstruction template",
+          "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+          "sha256": "b0b691b81220bf568787191da84d5f1c5abf516b26d3bef918efc378306fa701",
+          "generator": "deep_scan_animation_raster v1",
+          "generated_at": "2026-12-11T21:46:30+00:00"
+        }
+      ],
+      "style_profile": "documentary_animation",
+      "evidence": {
+        "claim_ids": [],
+        "basis": "framing",
+        "matched_tiers": [],
+        "asserts_facts": false
+      },
+      "illustrative": true,
+      "uncertainty_label": "ILLUSTRATIVE RECONSTRUCTION \u2014 not a photograph",
+      "captions": {
+        "cues": [
+          {
+            "start": 8.0,
+            "end": 8.556,
+            "text": "For generations, researchers"
+          },
+          {
+            "start": 8.556,
+            "end": 9.111,
+            "text": "have asked how"
+          },
+          {
+            "start": 9.111,
+            "end": 9.667,
+            "text": "the blocks were"
+          },
+          {
+            "start": 9.667,
+            "end": 10.222,
+            "text": "moved into place."
+          },
+          {
+            "start": 10.222,
+            "end": 10.778,
+            "text": "Ramps, sledges and"
+          },
+          {
+            "start": 10.778,
+            "end": 11.333,
+            "text": "water-slicked sand all"
+          },
+          {
+            "start": 11.333,
+            "end": 11.889,
+            "text": "appear in modern"
+          },
+          {
+            "start": 11.889,
+            "end": 12.444,
+            "text": "reconstructions of the"
+          },
+          {
+            "start": 12.444,
+            "end": 13.0,
+            "text": "work."
+          }
+        ]
+      },
+      "qa_status": "passed"
+    },
+    {
+      "scene_id": "scene-004",
+      "index": 4,
+      "title": "Organized hands",
+      "script_segment": "Whatever the method, the crews worked with remarkable precision under organized conditions.",
+      "duration_seconds": 4.0,
+      "narration": {
+        "text": "Whatever the method, the crews worked with remarkable precision under organized conditions.",
+        "start": 13.0,
+        "end": 17.0
+      },
+      "visual": {
+        "description": "interstitial scene 'Organized hands': crews, precision",
+        "kind": "interstitial",
+        "camera": "pan_left",
+        "motion": "slow_zoom_in",
+        "characters": []
+      },
+      "assets": [
+        {
+          "asset_id": "scene-004-background",
+          "scene_id": "scene-004",
+          "kind": "generated_local",
+          "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-004-background.png",
+          "source": "deterministic local raster from interstitial template",
+          "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+          "sha256": "a7104d8533d8370ca36b7c63aa9c88328883105f730d62c496c75eee243879cb",
+          "generator": "deep_scan_animation_raster v1",
+          "generated_at": "2026-12-11T21:46:30+00:00"
+        }
+      ],
+      "style_profile": "documentary_animation",
+      "evidence": {
+        "claim_ids": [],
+        "basis": "framing",
+        "matched_tiers": [],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "uncertainty_label": "",
+      "captions": {
+        "cues": [
+          {
+            "start": 13.0,
+            "end": 14.0,
+            "text": "Whatever the method,"
+          },
+          {
+            "start": 14.0,
+            "end": 15.0,
+            "text": "the crews worked"
+          },
+          {
+            "start": 15.0,
+            "end": 16.0,
+            "text": "with remarkable precision"
+          },
+          {
+            "start": 16.0,
+            "end": 17.0,
+            "text": "under organized conditions."
+          }
+        ]
+      },
+      "qa_status": "passed"
+    },
+    {
+      "scene_id": "scene-005",
+      "index": 5,
+      "title": "What survives",
+      "script_segment": "Today the plateau draws visitors from every corner of the world, and the record that survives keeps the conversation going.",
+      "duration_seconds": 4.0,
+      "narration": {
+        "text": "Today the plateau draws visitors from every corner of the world, and the record that survives keeps the conversation going.",
+        "start": 17.0,
+        "end": 21.0
+      },
+      "visual": {
+        "description": "interstitial scene 'What survives': plateau, visitors",
+        "kind": "interstitial",
+        "camera": "pan_right",
+        "motion": "slow_zoom_in",
+        "characters": []
+      },
+      "assets": [
+        {
+          "asset_id": "scene-005-background",
+          "scene_id": "scene-005",
+          "kind": "generated_local",
+          "path": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/assets/scene-005-background.png",
+          "source": "deterministic local raster from interstitial template",
+          "license": "original artwork generated for this episode by the faceless-creator repository (repository LICENSE applies)",
+          "sha256": "1666831bb75102b9b173eaf6f837a102941541b6f7d9396577058d73edbf4004",
+          "generator": "deep_scan_animation_raster v1",
+          "generated_at": "2026-12-11T21:46:30+00:00"
+        }
+      ],
+      "style_profile": "documentary_animation",
+      "evidence": {
+        "claim_ids": [],
+        "basis": "framing",
+        "matched_tiers": [],
+        "asserts_facts": false
+      },
+      "illustrative": false,
+      "uncertainty_label": "",
+      "captions": {
+        "cues": [
+          {
+            "start": 17.0,
+            "end": 17.571,
+            "text": "Today the plateau"
+          },
+          {
+            "start": 17.571,
+            "end": 18.143,
+            "text": "draws visitors from"
+          },
+          {
+            "start": 18.143,
+            "end": 18.714,
+            "text": "every corner of"
+          },
+          {
+            "start": 18.714,
+            "end": 19.286,
+            "text": "the world, and"
+          },
+          {
+            "start": 19.286,
+            "end": 19.857,
+            "text": "the record that"
+          },
+          {
+            "start": 19.857,
+            "end": 20.429,
+            "text": "survives keeps the"
+          },
+          {
+            "start": 20.429,
+            "end": 21.0,
+            "text": "conversation going."
+          }
+        ]
+      },
+      "qa_status": "passed"
+    }
+  ],
+  "qa_status": "passed",
+  "qa_report": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/animation_qa.json",
+  "music": {
+    "path": "/home/user/faceless-creator/assets/music/deep-scan-bed.ogg",
+    "loop": true
+  },
+  "captions": {
+    "ass": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/captions.ass",
+    "srt": "episodes/sample-animation-great-pyramid/animation/run-20261211T214630Z-01/captions.srt"
+  }
+}

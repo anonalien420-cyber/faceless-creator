@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deepscan/storyboard.schema.json",
+  "title": "Deep Scan animation storyboard",
+  "description": "Versioned storyboard + scene manifest contract for the Animation Department (Issue #22). Mirrors src/animation/schemas.py::validate_storyboard — keep the two in sync (tests assert both accept and reject the same fixtures).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "episode_id",
+    "topic",
+    "format_profile",
+    "style_bible",
+    "narration",
+    "output",
+    "scenes",
+    "qa_status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0.0"],
+      "description": "Breaking changes bump this; unknown versions are refused."
+    },
+    "kind": {"const": "deep_scan_storyboard"},
+    "episode_id": {"type": "string", "minLength": 1},
+    "topic": {"type": "string", "minLength": 1},
+    "format_profile": {"type": "string", "minLength": 1},
+    "style_bible": {
+      "type": "object",
+      "required": ["path", "version"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "created_at": {"type": "string"},
+    "narration": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": {"enum": ["tts", "tts_unavailable", "fixture"]},
+        "audio": {"type": ["string", "null"]},
+        "timings": {"type": ["string", "null"]},
+        "duration": {"type": ["number", "null"]},
+        "reason": {"type": "string"}
+      }
+    },
+    "music": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {"path": {"type": "string"}, "loop": {"type": "boolean"}}
+    },
+    "output": {
+      "type": "object",
+      "required": ["width", "height", "fps", "format"],
+      "properties": {
+        "width": {"type": "number", "exclusiveMinimum": 0},
+        "height": {"type": "number", "exclusiveMinimum": 0},
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "format": {"enum": ["short", "long"]}
+      }
+    },
+    "target_duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+    "captions": {
+      "type": "object",
+      "required": ["ass", "srt"],
+      "properties": {
+        "ass": {"type": "string"},
+        "srt": {"type": "string"}
+      }
+    },
+    "qa_status": {"enum": ["pending", "passed", "failed"]},
+    "qa_report": {"type": ["string", "null"]},
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/scene"}
+    }
+  },
+  "$defs": {
+    "scene": {
+      "type": "object",
+      "required": [
+        "scene_id",
+        "index",
+        "script_segment",
+        "duration_seconds",
+        "narration",
+        "visual",
+        "assets",
+        "style_profile",
+        "evidence",
+        "illustrative",
+        "captions",
+        "qa_status"
+      ],
+      "properties": {
+        "scene_id": {
+          "type": "string",
+          "pattern": "^scene-[0-9]{3,}$"
+        },
+        "index": {"type": "integer", "minimum": 1},
+        "title": {"type": "string"},
+        "script_segment": {"type": "string", "minLength": 1},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "narration": {
+          "type": "object",
+          "required": ["text", "start", "end"],
+          "properties": {
+            "text": {"type": "string", "minLength": 1},
+            "start": {"type": "number", "minimum": 0},
+            "end": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "visual": {
+          "type": "object",
+          "required": ["description", "kind", "camera", "motion"],
+          "properties": {
+            "description": {"type": "string", "minLength": 1},
+            "kind": {"type": "string", "minLength": 1},
+            "camera": {"type": "string", "minLength": 1},
+            "motion": {"type": "string", "minLength": 1},
+            "characters": {
+              "type": "array",
+              "items": {"type": "string"}
+            }
+          }
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["asset_id", "path", "kind", "source", "license"],
+            "properties": {
+              "asset_id": {"type": "string", "minLength": 1},
+              "path": {"type": "string", "minLength": 1},
+              "kind": {
+                "enum": ["generated_local", "imported", "ai_generated"]
+              },
+              "source": {"type": "string", "minLength": 1},
+              "license": {"type": "string", "minLength": 1},
+              "sha256": {"type": "string"}
+            }
+          }
+        },
+        "style_profile": {"type": "string", "minLength": 1},
+        "evidence": {
+          "type": "object",
+          "required": ["claim_ids", "basis"],
+          "properties": {
+            "claim_ids": {
+              "type": "array",
+              "items": {"type": "string", "minLength": 1}
+            },
+            "basis": {"enum": ["documented", "reconstruction", "framing"]},
+            "matched_tiers": {"type": "array", "items": {"type": "string"}},
+            "asserts_facts": {"type": "boolean"}
+          }
+        },
+        "illustrative": {"type": "boolean"},
+        "uncertainty_label": {"type": "string"},
+        "captions": {
+          "type": "object",
+          "required": ["cues"],
+          "properties": {
+            "cues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["start", "end", "text"],
+                "properties": {
+                  "start": {"type": "number"},
+                  "end": {"type": "number"},
+                  "text": {"type": "string", "minLength": 1}
+                }
+              }
+            }
+          }
+        },
+        "qa_status": {"enum": ["pending", "passed", "failed"]}
+      }
+    }
+  }
+}
