@@ -154,6 +154,43 @@ def _download_music(url):
     return dest
 
 
+def ambient_bed(config):
+    """Optional CC0 bed used only when the trending library has no real track.
+
+    A bundled file wins. A URL is downloaded when set. Missing files are
+    skipped so the mix still ships narration-only.
+    """
+    bed = config.get("ambient_bed") or {}
+    if not isinstance(bed, dict):
+        return None
+    path = bed.get("file") or ""
+    if path and os.path.exists(path):
+        return bed
+    url = bed.get("url") or ""
+    if isinstance(url, str) and url.startswith("http"):
+        try:
+            return {**bed, "file": _download_music(url)}
+        except Exception as exc:
+            print(f"WARNING: ambient bed download failed ({exc})", file=sys.stderr)
+    return None
+
+
+def _record_bed_credit(bed, path):
+    try:
+        from src.credits import add_assets
+    except ImportError:
+        from credits import add_assets
+    add_assets([{
+        "title": bed.get("title") or "Documentary bed",
+        "file": path,
+        "source_url": bed.get("source_url") or bed.get("source") or path,
+        "license": bed.get("license") or "",
+        "attribution": bed.get("attribution") or "",
+        "provider": "bundled CC0",
+        "kind": "music",
+    }])
+
+
 def ensure_track_file(track):
     path = track.get("file") or track.get("url") or ""
     if path.startswith("http"):
@@ -270,8 +307,21 @@ def main(argv=None):
             )
             return 1
         if track is None:
-            music = legacy_music_file(config, "")
-            match_log = {"reason": "no usable library; legacy fallback used"}
+            bed = ambient_bed(config)
+            if bed:
+                music = bed["file"]
+                match_log = {
+                    "ambient_bed": bed.get("file"),
+                    "license": bed.get("license", ""),
+                    "source": bed.get("source", ""),
+                    "attribution": bed.get("attribution", ""),
+                    "note": "Optional CC0 bed under narration. Not a trending-song substitute.",
+                }
+                _record_bed_credit(bed, music)
+                print(f"Ambient bed: {music} ({bed.get('license', 'license unset')})")
+            else:
+                music = legacy_music_file(config, "")
+                match_log = {"reason": "no usable library; legacy fallback used"}
         else:
             music = ensure_track_file(track)
             match_log["trending_profile"] = profile
@@ -319,8 +369,10 @@ def main(argv=None):
         "[0:a][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[mixed];"
         f"[mixed]{loudnorm}[out]"
     )
+    music_input = (["-stream_loop", "-1", "-i", music]
+                   if match_log.get("ambient_bed") else ["-i", music])
     subprocess.run(
-        ["ffmpeg", "-y", "-i", args.narration, "-i", music,
+        ["ffmpeg", "-y", "-i", args.narration, *music_input,
          "-filter_complex", filt, "-map", "[out]", "-c:a", "libmp3lame", args.output],
         check=True,
     )

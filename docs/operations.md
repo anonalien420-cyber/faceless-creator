@@ -24,6 +24,33 @@ script summary, SEO, QA result, scheduled peak, and (for history videos)
 the claim tiers + sources to verify. **Review it before the peak window.**
 QA catches technical mistakes only; factual/taste mistakes need human eyes.
 
+## Episode handoff
+Two ways to render an approved package. Both write `episode.json` back in
+place and leave `qa` untouched (the Orchestrator owns QA). Production
+fields written back are `status`, `mp4_path`, `thumbnail_path`, `run_url`,
+and `artifact_name`, plus a history entry.
+
+Local, on the operator's machine (the episode does not have to be in git):
+
+```bash
+python -m src.run --episode /absolute/path/to/episode_dir
+```
+
+Actions: put the package at `episodes/<id>/` on a non-main branch and
+dispatch the daily workflow with input `episode` set to that path, for
+example `episodes/giza-pyramid-short`. The workflow checks that branch
+out, renders, and uploads the updated `episode.json` and `data/credits.md`
+with the videos. `run_url` is filled from `GITHUB_SERVER_URL`,
+`GITHUB_REPOSITORY`, and `GITHUB_RUN_ID`.
+
+The run refuses unless `audit.research_approved` and `audit.script_approved`
+are both true, and unless cited claims pass the evidence gate (no
+`lead_only` claim, no unresolved `flagged_claims`, no unknown id, and a
+KNOWN claim needs a non-lead source). Schema: `schemas/episode.schema.json`.
+Upload still needs `<episode dir>/approval.json` with `approved`,
+`episode_id`, and `mp4_sha256` of that exact MP4. There is no fallback to
+`data/approval.json` for an episode upload.
+
 ## Weekly self-review
 ```bash
 faceless review --stats data/video_stats.json
@@ -33,6 +60,12 @@ YouTube Data API when OAuth is connected). Applies only safe-bounded
 config corrections (niche demand bonus, hook style, length, music profile,
 peak shift ≤60 min). Bigger changes are recommendations, never auto-applied.
 The views-weighted hook-style winner feeds the next run's hook selection.
+
+The Sunday workflow does not push `main` (that branch is protected). It
+commits the review onto the unprotected branch `state` and uploads
+`data/weekly_review.md` as an artifact. Do not protect `state`. Merge
+`state` into `main` when the safe adjustments should affect the next
+daily run.
 
 ## Feedback loop + trust (Tier 1)
 - **Retention analytics.** Set `analytics_enabled: true` and provide a token
@@ -119,8 +152,10 @@ not repeat itself. Disable with `topic_memory: false`.
 
 ## Troubleshooting
 - **No thumbnails:** install Pillow (`pip install -r requirements.txt`).
-- **Gradient backgrounds:** set a stock API key or add stock URLs; without
-  them the render uses an animated gradient (still original).
+- **Gradient backgrounds:** the render tries Wikimedia Commons, Internet
+  Archive, and the Library of Congress with no API key before the gradient.
+  Pexels is used only when `PEXELS_API_KEY` is set. A gradient means those
+  searches returned nothing that cleared the 1080px and license filters.
 - **QA failed:** read `data/qa_report_*.json`; fix the render and re-run.
   Accuracy failures (history videos) are not auto-fixable — supply verified
   sources and a sourced shock hook.

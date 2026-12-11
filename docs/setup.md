@@ -31,16 +31,30 @@ faceless run --niche "history mysteries investigated with modern tech"   # dry-r
 ```
 `faceless run` orchestrates trends → scripts → narrate → music → video →
 QA → upload. Uploads are **dry-run by default**; nothing is posted unless
-you pass `--upload` AND set `UPLOAD_ENABLED=true`.
+you pass `--upload`, set `UPLOAD_ENABLED=true`, and provide `approval.json`.
 
 ## Optional API keys (env vars, never in config.yaml)
 | Key | Enables | Default without it |
 | --- | --- | --- |
-| `YT_API_KEY` | YouTube trend search | manual trend input |
-| `PEXELS_API_KEY` / `PIXABAY_API_KEY` | HD stock video/images | gradient fallback |
-| `ELEVENLABS_API_KEY` | paid narrator tier | free Edge TTS |
-| `LLM_API_KEY` / `OPENAI_API_KEY` | research LLM api tier | template tier |
-| `YT_CLIENT_SECRETS` / `YT_TOKEN` | actual upload + stats read | dry-run |
+| `PEXELS_API_KEY` / `PIXABAY_API_KEY` | optional HD stock video | Wikimedia Commons, Internet Archive, Library of Congress (no key) |
+| `ELEVENLABS_API_KEY` | paid narrator tier | Kokoro `bm_george` (shipped) or Edge TTS. Paid; not required |
+| `LLM_API_KEY` / `OPENAI_API_KEY` | research LLM api tier | template tier (no key) |
+| `YT_TOKEN` | channel owner's YouTube OAuth token JSON (refresh token). Required only to upload. No browser flow in CI | dry-run |
+| `YT_CLIENT_SECRETS` | local first-time OAuth consent only | not used in CI |
+| `UPLOAD_ENABLED` | must be the string `true` or upload stays off | unset; this repo does not enable uploads |
+| `YT_API_KEY` | YouTube trend search | manual trend input / Reddit public JSON |
+
+Uploads also need a human `approval.json` (`{"approved": true}`) in the
+episode directory, or `data/approval.json` for an auto-trend run. The
+daily workflow does not pass `--upload` and does not set `UPLOAD_ENABLED`.
+
+Optional local tool, not a secret: `faster-whisper` (CPU) for caption
+word timestamps when Kokoro/Edge did not write a timings file. Without it,
+captions use the TTS timings or even chunks.
+
+No paid service is required. ElevenLabs and Pexels are optional. The free
+path is Kokoro, Wikimedia/Internet Archive/Library of Congress, the bundled
+CC0 music bed, and a dry-run upload.
 
 ## Voice tiers
 - `free`: Edge TTS neural voices + rate/punctuation pacing.

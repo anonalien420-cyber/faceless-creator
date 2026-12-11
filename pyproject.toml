@@ -18,10 +18,12 @@ dependencies = [
     "google-auth-oauthlib>=1.1,<2",
     "Pillow>=10.0,<12",
     "PyYAML>=6.0,<7",
+    "jsonschema>=4.18,<5",
 ]
 
 [project.optional-dependencies]
 local = ["kokoro", "soundfile"]
+align = ["faster-whisper"]
 paid = ["elevenlabs"]
 llm = ["openai"]
 schema = ["pydantic>=2,<3"]

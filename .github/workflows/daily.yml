@@ -5,8 +5,8 @@ name: Daily faceless videos (1 long + 2 Shorts)
 # - One scheduled run generates BOTH formats for one niche: 1 long-form
 #   video (from the #1 topic) + 2 Shorts (from #2 and #3). Counts are capped at 1 + 2.
 # - The full pipeline runs end to end: scripts -> narration -> render -> QA.
-#   Upload to YouTube happens only if the UPLOAD_ENABLED repo secret is true;
-#   otherwise the run is a dry run and the videos stay in the run-outputs artifact.
+#   This workflow does not upload. A real upload needs --upload,
+#   UPLOAD_ENABLED=true, and an approval.json. Videos stay in the artifact.
 # - A human review queue (data/review_queue.md) is written with every run;
 #   videos are Unlisted + human review by default, never auto-published.
 # - Peak times are general audience windows, NOT a guarantee of popularity.
@@ -19,6 +19,16 @@ on:
         description: "Niche to create videos for (empty = top-ranked niche with data)"
         required: false
         default: ""
+      episode:
+        description: "Approved episode directory (episode.json). Empty = auto trends."
+        required: false
+        default: ""
+
+# One daily run at a time per ref. Do not cancel a render that is already
+# encoding; a second dispatch waits.
+concurrency:
+  group: daily-faceless-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -54,25 +64,72 @@ jobs:
       - name: Run daily pipeline
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
-          # Pass the niche through an environment variable to avoid shell injection.
+          # Optional. Upload stays off unless a human also sets UPLOAD_ENABLED
+          # and an approval.json exists. This workflow never passes --upload.
+          # PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          # Pass inputs through the environment to avoid shell injection.
           NICHE_INPUT: ${{ inputs.niche }}
+          EPISODE_INPUT: ${{ inputs.episode }}
         run: |
           set -euo pipefail
           ARGS=()
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
+          if [ -n "${EPISODE_INPUT:-}" ]; then
+            # Approved package. The audit flags are the gate; do not also
+            # stop for the config script-review checkpoint.
+            ARGS+=(--episode "$EPISODE_INPUT")
+          else
+            # Scheduled CI has no operator at the script checkpoint.
+            # This flag is the explicit bypass of script_review_required.
+            # A local `python -m src.run` without it still stops.
+            ARGS+=(--skip-script-review)
+          fi
           python -m src.run "${ARGS[@]}"
+      - name: Require at least one MP4
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mp4s=(data/videos_long/*.mp4 data/videos_short/*.mp4)
+          if [ ${#mp4s[@]} -eq 0 ]; then
+            echo "ERROR: pipeline produced no MP4 under data/videos_long or data/videos_short."
+            exit 1
+          fi
+          echo "MP4s produced:"
+          du -h "${mp4s[@]}"
+      - name: Upload rendered MP4s
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: faceless-videos
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            data/videos_long/**/*.mp4
+            data/videos_short/**/*.mp4
+            data/videos_long/**/*.ass
+            data/videos_short/**/*.ass
+            data/videos_long/**/*.srt
+            data/videos_short/**/*.srt
       - name: Upload run outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: faceless-run-outputs
-          retention-days: 7
+          retention-days: 14
           if-no-files-found: warn
           path: |
             data/run_log.json
             data/compare.md
-            data/qa_report_*.json
+            data/qa_report*.json
             data/scripts_long.json
             data/scripts_shorts.json
-            videos_long/**
-            videos_short/**
+            data/review_queue.md
+            data/thumbnails/**
+            data/credits.json
+            data/credits.md
+            data/videos_long/**
+            data/videos_short/**
+            data/**/*.ass
+            data/**/*.srt
+            episodes/**

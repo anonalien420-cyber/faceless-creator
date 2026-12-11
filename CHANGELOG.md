@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — production fixes
+
+- Daily artifact upload uses `data/videos_long`, `data/videos_short`, thumbnails, QA reports, the review queue, and the run log. The job fails when no MP4 is produced. Retention is 14 days.
+- Script-review gate stays configurable and off in the shipped config; tests match that.
+- Weekly review commits to the unprotected `state` branch and uploads an artifact. It does not push `main`.
+- Thumbnail text comes from the episode title and hook.
+- Keyless archival stills (Wikimedia Commons, Internet Archive, Library of Congress) with Ken Burns, credits, and an optional Pexels key.
+- Shorts captions are 2–4 words, timed from TTS timestamps, with optional faster-whisper alignment.
+- `data/pronunciations.yaml` is applied before Kokoro.
+- Bundled CC0 music bed with ducking when the library has no real track.
+- AI visuals get an on-screen line, description disclosure, and `containsSyntheticMedia`.
+- `--episode` renders an approved package and refuses unapproved audits.
+- Upload stays off unless `UPLOAD_ENABLED=true` and `approval.json` exist. No browser OAuth in CI.
+
 ## Unreleased — research relevance and Shorts sourcing
 
 - Check whole-topic and redirected search hits for entity relevance; rank relevant pages by usable shock hook, relevance, and facts.

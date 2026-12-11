@@ -8,16 +8,30 @@ name: Weekly self-review
 # Stats come from the YouTube Data API when token/client secrets exist,
 # otherwise from data/video_stats.json pasted from YouTube Studio.
 # Videos with no stats are "no data yet" and are never scored or invented.
+#
+# Where the result goes: main is protected, so this workflow does NOT
+# push the branch it was checked out on (that is main on the Sunday
+# schedule). Review files are committed to the unprotected branch
+# `state` and also uploaded as an artifact. Do not protect `state`.
+# A human merges `state` into main when the safe adjustments should
+# affect the next daily run. If the push to `state` fails, the artifact
+# still holds the review.
 on:
   schedule:
     - cron: "0 14 * * 0"  # Sundays 14:00 UTC = 08:00 CST / 09:00 CDT Chicago
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: weekly-review
+  cancel-in-progress: false
 
 jobs:
   review:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,17 +48,51 @@ jobs:
             --json-output data/weekly_review.json \
             --history data/review_history.json
           cat data/weekly_review.md
-      - name: Commit review output + any safe config adjustments
+      - name: Upload weekly review artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-review
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            data/weekly_review.md
+            data/weekly_review.json
+            data/review_history.json
+      - name: Commit review onto the state branch (never main)
+        if: success()
         run: |
+          set -euo pipefail
+          # main / master are protected. This step only updates `state`.
+          case "${GITHUB_REF_NAME}" in
+            main|master)
+              echo "Checked out protected ${GITHUB_REF_NAME}; will not push it."
+              ;;
+          esac
           git config user.name "faceless-creator-bot"
-          git config user.email "faceless-creator-bot@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/review-out
+          cp data/weekly_review.md data/weekly_review.json data/review_history.json config.yaml /tmp/review-out/
+          git reset --hard
+          git fetch origin state || true
+          if git rev-parse --verify origin/state >/dev/null 2>&1; then
+            git checkout -B state origin/state
+            git merge --no-edit "origin/${GITHUB_REF_NAME}" || {
+              echo "Merge of ${GITHUB_REF_NAME} into state conflicted; overlaying review files onto state."
+              git merge --abort || true
+            }
+          else
+            git checkout -B state
+          fi
+          mkdir -p data
+          cp /tmp/review-out/weekly_review.md data/weekly_review.md
+          cp /tmp/review-out/weekly_review.json data/weekly_review.json
+          cp /tmp/review-out/review_history.json data/review_history.json
+          cp /tmp/review-out/config.yaml config.yaml
           git add data/weekly_review.md data/weekly_review.json data/review_history.json config.yaml
           if git diff --cached --quiet; then
             echo "No review changes to commit."
           else
-            git commit -m "Weekly self-review: safe-bounded adjustments (see data/review_history.json)"
-            # Rebase before pushing so a concurrent push does not reject it,
-            # and let a real push failure fail the step (no masked error).
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git commit -m "chore: weekly self-review on state branch (not main)"
+            git push origin HEAD:state
           fi

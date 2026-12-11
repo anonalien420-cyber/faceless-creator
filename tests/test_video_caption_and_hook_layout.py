@@ -94,7 +94,14 @@ class ASSCaptionRegressionTests(unittest.TestCase):
 
         self.assertEqual(format_fields, EVENT_FIELDS)
         self.assertEqual(len(dialogue_fields), len(EVENT_FIELDS))
-        self.assertEqual(dialogue_fields[-1], CAPTION)
+        # Vertical frames are Shorts: each caption is 2–4 words, and the
+        # events together are the full sentence.
+        dialogues = [line for line in lines[events_start + 2:]
+                     if line.startswith("Dialogue:")]
+        texts = [line.partition(":")[2].strip().split(",", 9)[-1] for line in dialogues]
+        self.assertEqual(" ".join(texts), CAPTION)
+        self.assertTrue(all(2 <= len(text.split()) <= 4 for text in texts))
+        self.assertEqual(dialogue_fields[-1], texts[0])
 
     @requires_libass
     def test_libass_render_has_no_stray_ass_fields_before_caption(self):
@@ -114,7 +121,8 @@ class ASSCaptionRegressionTests(unittest.TestCase):
             events_start = generated_lines.index("[Events]")
             header = generated_lines[:events_start + 2]  # through Format: line
             reference_content = "\n".join(header + [
-                f"Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,{CAPTION}",
+                "Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,Caption text stays",
+                "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,clean on screen.",
             ])
             with open(reference, "w", encoding="utf-8") as handle:
                 handle.write(reference_content)

@@ -1,11 +1,9 @@
 """Thumbnail generator (PIL/ffmpeg, no paid API, no copied art).
 
-Clickbait STYLE, not clickbait lies. Design: bold, high-contrast,
-large expressive focal crop from the video's own HD visual, max 3-4
-huge words, curiosity-gap text ("You Won't Believe #3",
-"Stop Doing This", "The $X Mistake"), bright accent colours, strong
-outline/shadow, and a before/after contrast where the video supports
-it (the script actually talks about a before/after change).
+Design: bold, high-contrast, large focal crop from the video's own
+visual, max 3-4 huge words. The words come from the episode title or
+hook, not from a stock clickbait line. A before/after split is drawn
+only when the script actually talks about a before and an after.
 
 Two variants per video (different text + focal crop) so the creator
 can A/B pick in the review queue; both are logged to data/seo.json
@@ -129,10 +127,14 @@ def validate_claim(text, script_text, topic="", n_items=None):
             return False, f"money amount {amount!r} is not in the script"
     for num in re.findall(r"#(\d+)", text):
         n = int(num)
+        marker = f"#{num}"
         if n_items is not None and n > n_items:
             return False, f"#{n} does not exist (script has {n_items} items)"
-    for word in re.findall(r"[a-z']+", text.lower()):
-        if word in GENERIC_WORDS or word in topic_words or len(word) <= 2:
+        if marker not in script_lower and marker not in (topic or "").lower():
+            return False, f"{marker} is not a numbered point in the script or topic"
+    for raw in re.findall(r"[a-z0-9']+", text.lower()):
+        word = raw.strip("'\"")
+        if not word or word in GENERIC_WORDS or word in topic_words or len(word) <= 2:
             continue
         # Whole-word match: a substring test let "art" pass inside "start",
         # weakening the truth check.
@@ -151,27 +153,54 @@ def fallback_line(topic):
     return " ".join(words[:3]) + "?"
 
 
-def curiosity_lines(topic, script_text, n_items):
-    """Two curiosity-gap lines for the A/B variants, validated.
+_EDGE_STOP = {
+    "the", "a", "an", "and", "or", "of", "to", "for", "in", "on", "at", "by",
+    "with", "from", "into", "over",
+}
 
-    Line A: 'Stop Doing This' (generic, always truthful as a hook).
-    Line B: 'You Won't Believe #3' when the script has >= 3 items,
-    else 'The Big Mistake' (generic). A '$X Mistake' line is only
-    offered when the script actually contains that amount — callers
-    can pass a validated custom line instead via --text.
+
+def _line_from(text, limit=4):
+    """Up to `limit` words, without a leading or trailing stopword."""
+    words = re.findall(r"[A-Za-z0-9']+", text or "")[:limit]
+    while words and words[-1].lower() in _EDGE_STOP:
+        words.pop()
+    while words and words[0].lower() in _EDGE_STOP:
+        words.pop(0)
+    return " ".join(words)
+
+
+def curiosity_lines(topic, script_text, n_items=None, title="", hook=""):
+    """Two accurate lines from the title and the hook, max 4 words each.
+
+    Stock lines such as "You Won't Believe #3" or "Stop Doing This" are
+    not generated. A candidate that fails validate_claim falls back to
+    the topic so the thumbnail cannot invent a claim.
     """
-    lines = ["Stop Doing This"]
-    if n_items and n_items >= 3:
-        lines.append("You Won't Believe #3")
-    else:
-        lines.append("The Big Mistake")
-    return lines
+    candidates = []
+    for source in (title, hook, topic):
+        line = _line_from(source, 4)
+        if line and line not in candidates:
+            candidates.append(line)
+    if not candidates:
+        candidates.append(fallback_line(topic))
+    checked = []
+    for line in candidates:
+        ok, _reason = validate_claim(line, script_text, topic=topic, n_items=n_items)
+        chosen = line if ok else fallback_line(topic)
+        if chosen not in checked:
+            checked.append(chosen)
+    while len(checked) < 2:
+        fallback = fallback_line(topic)
+        checked.append(fallback if fallback not in checked else checked[0])
+        if checked[-1] == checked[0] and len(checked) >= 2:
+            break
+    return checked[:2]
 
 
 def make_thumbnail(text, output, image=None, video=None, fmt="long",
                    script_text="", topic="", n_items=None,
                    focal="center", accent=(255, 203, 5),
-                   before_after=False, brand=None):
+                   before_after=False, brand=None, preserve=False):
     from PIL import Image, ImageDraw, ImageFont
     # Brand kit: accent colour + font fall back to the channel defaults
     # when no brand is supplied, so thumbnails match the video cards.
@@ -191,9 +220,10 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
         print(f"THUMBNAIL CLAIM REFUSED: {text!r} — {reason}. "
               f"Falling back to truthful line {fallback!r}.")
         text = fallback
-    # Max 3-4 huge words of large text: truncate, never cram a sentence in.
+    # Explicit thumbnail lines are drawn as given. Generated lines stay
+    # at four words so a title does not become a paragraph.
     words = (text or "").split()
-    short_text = " ".join(words[:4])
+    short_text = text.strip() if preserve else " ".join(words[:4])
     if image and os.path.exists(image):
         base = Image.open(image).convert("RGB")
         canvas = _fill_crop(base, width, height, focal=focal)
@@ -228,7 +258,7 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
         draw.text((mid + 20, 20), "AFTER", font=small, fill="white",
                   stroke_width=3, stroke_fill="black")
     try:
-        font = ImageFont.truetype(font_name, 110 if fmt == "long" else 130)
+        font = ImageFont.truetype(font_name, 92 if fmt == "long" else 84)
     except OSError:
         font = ImageFont.load_default()
     # Wrap the (max 4) words into at most 2 lines.
@@ -242,8 +272,8 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
             current = trial
     if current:
         lines.append(current)
-    lines = lines[:2]
-    line_h = 130 if fmt == "long" else 150
+    lines = lines[:3]
+    line_h = 100 if fmt == "long" else 96
     total_h = len(lines) * line_h
     y = height - band_h + (band_h - total_h) // 2 + 10
     for line in lines:
@@ -259,12 +289,12 @@ def make_thumbnail(text, output, image=None, video=None, fmt="long",
     canvas.save(output)
     print(f"Thumbnail -> {output} ({width}x{height}, text: {short_text!r}, "
           f"focal: {focal}, accent: {accent})")
-    return output
+    return short_text
 
 
 def generate_variants(topic, script_text, outdir, slug, image=None,
                       video=None, fmt="long", n_items=None, custom_text="",
-                      brand=None):
+                      brand=None, title="", hook="", rank=1):
     """Generate 2 A/B variants. Returns list of (path, text, qa_ok, qa_detail).
 
     Variant A uses a saliency-aware focal crop (keeps the subject in
@@ -272,10 +302,9 @@ def generate_variants(topic, script_text, outdir, slug, image=None,
     alternate accent. Both carry the brand font so they match the cards."""
     before_after = ("before" in (script_text or "").lower()
                     and "after" in (script_text or "").lower())
+    lines = curiosity_lines(topic, script_text, n_items, title=title or topic, hook=hook)
     if custom_text:
-        lines = [custom_text, curiosity_lines(topic, script_text, n_items)[1]]
-    else:
-        lines = curiosity_lines(topic, script_text, n_items)
+        lines = [custom_text, lines[1] if len(lines) > 1 else fallback_line(topic)]
     alt_accent = (227, 53, 13)
     if brand is not None:
         try:
@@ -289,14 +318,14 @@ def generate_variants(topic, script_text, outdir, slug, image=None,
     ]
     results = []
     for suffix, line, focal, accent in specs:
-        path = os.path.join(outdir, f"{slug}-thumb-{suffix}.png")
-        make_thumbnail(line, path, image=image, video=video, fmt=fmt,
-                       script_text=script_text, topic=topic, n_items=n_items,
-                       focal=focal, accent=accent, before_after=before_after,
-                       brand=brand)
+        path = os.path.join(outdir, f"{fmt}-{int(rank):02d}-{slug}-thumb-{suffix}.png")
+        drawn = make_thumbnail(line, path, image=image, video=video, fmt=fmt,
+                               script_text=script_text, topic=topic, n_items=n_items,
+                               focal=focal, accent=accent, before_after=before_after,
+                               brand=brand, preserve=bool(custom_text and line == custom_text))
         ok, detail = check_thumbnail(path, fmt=fmt)
         print(f"Thumbnail QA {'PASS' if ok else 'FAIL'} (variant {suffix}): {detail}")
-        results.append({"path": path, "text": line, "variant": suffix,
+        results.append({"path": path, "text": drawn, "variant": suffix,
                         "qa_ok": ok, "qa_detail": detail})
     return results
 
@@ -353,7 +382,8 @@ def main(argv=None):
         results = generate_variants(args.topic, args.script_text, args.outdir,
                                     args.slug, image=args.image or None,
                                     video=args.video or None, fmt=args.format,
-                                    n_items=n_items, custom_text=args.text)
+                                    n_items=n_items, custom_text=args.text,
+                                    title=args.topic, hook=args.script_text)
         print(json.dumps(results, indent=2))
         return 0 if all(r["qa_ok"] for r in results) else 1
     if not args.output:
