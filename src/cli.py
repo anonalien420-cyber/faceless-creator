@@ -50,6 +50,8 @@ COMMANDS = {
     "doctor": "src.doctor",
     "ops": "src.ops",
     "engage": "src.engage",
+    # Multi-agent documentary production (additive; see docs/orchestrator.md).
+    "deepscan": "src.orchestrator.main",
 }
 
 

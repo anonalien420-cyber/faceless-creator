@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Scan — Master Orchestrator</title>
+<style>
+  :root {
+    --bg: #0b0c10; --panel: #14161d; --panel-2: #1b1e27; --line: #2a2e3a;
+    --text: #e9ecf3; --muted: #9aa3b2; --accent: #ffcb05; --accent-2: #e3350d;
+    --ok: #35d07f; --warn: #ffb020; --bad: #ff5c5c; --info: #5aa9ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 14px 20px; border-bottom: 1px solid var(--line); background: #0e1016; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .3px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .sub { color: var(--muted); font-size: 12px; }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .4px; border: 1px solid var(--line); }
+  .pill.ok { color: var(--ok); border-color: #1f5b3b; background: #0f2418; }
+  .pill.bad { color: var(--bad); border-color: #5b2222; background: #241010; }
+  .pill.warn { color: var(--warn); border-color: #5b4518; background: #241c0e; }
+  .pill.info { color: var(--info); border-color: #1e3a5b; background: #0e1724; }
+  .pill.idle { color: var(--muted); }
+  main { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 58px); }
+  nav { border-right: 1px solid var(--line); padding: 14px; background: #0e1016; }
+  nav h2 { font-size: 11px; text-transform: uppercase; color: var(--muted);
+    letter-spacing: .6px; margin: 16px 0 8px; }
+  .project { padding: 9px 10px; border-radius: 8px; border: 1px solid transparent;
+    cursor: pointer; margin-bottom: 6px; }
+  .project:hover { background: var(--panel); }
+  .project.active { background: var(--panel); border-color: var(--line); }
+  .project .t { font-weight: 600; font-size: 13px; }
+  .project .m { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .content { padding: 18px 20px 40px; overflow-x: auto; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--muted); font-weight: 700; }
+  .kpi { font-size: 26px; font-weight: 700; }
+  .bar { height: 8px; border-radius: 999px; background: #20242f; overflow: hidden; margin-top: 8px; }
+  .bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+  button { background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  button:hover { border-color: #3b4256; }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+  button.danger { border-color: #5b2222; color: var(--bad); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input, textarea, select { background: #0f1117; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font: inherit; }
+  input[type=text], select { min-width: 220px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .stack > * + * { margin-top: 10px; }
+  .agent { display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .agent:last-child { border-bottom: 0; }
+  .stage-row td:first-child { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .err { color: var(--bad); font-size: 12px; }
+  .banner { border: 1px solid #5b2222; background: #241010; color: #ffb3b3;
+    padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; }
+  .banner.info { border-color: #1e3a5b; background: #0e1724; color: #b9d7ff; }
+  .ledger-tier { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .known { background: var(--ok); } .debated { background: var(--warn); } .unknown { background: var(--bad); }
+  code { background: #0b0d12; padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+  footer { color: var(--muted); font-size: 12px; padding: 14px 20px; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span> DEEP SCAN <span class="muted" style="font-weight:400">· master orchestrator</span></div>
+  <span id="live" class="pill info">connecting</span>
+  <span class="sub" id="clock"></span>
+  <span style="flex:1"></span>
+  <span class="pill ok" title="Uploads stay dry-run; public publishing needs UPLOAD_ENABLED=true and a human.">UNLISTED · DRY-RUN</span>
+</header>
+
+<main>
+  <nav>
+    <div class="flex" style="justify-content:space-between">
+      <h2 style="margin:8px 0">Productions</h2>
+      <button id="refresh" title="Refresh now">↻</button>
+    </div>
+    <div id="projects" class="stack"></div>
+    <h2>New production</h2>
+    <div class="stack">
+      <input id="topic" type="text" placeholder="Documentary topic" />
+      <div class="flex">
+        <select id="mode">
+          <option value="real">real (Kokoro + ffmpeg)</option>
+          <option value="sim">simulated (no GPU/voice)</option>
+        </select>
+        <button class="primary" id="start">Start</button>
+      </div>
+      <div class="small muted">Simulated runs are labelled everywhere and can never be approved for publishing.</div>
+    </div>
+  </nav>
+
+  <section class="content">
+    <div id="banners"></div>
+    <div id="empty" class="card">
+      <h3>No production selected</h3>
+      <p class="muted">Start a production on the left, or run
+        <code>faceless deepscan start --topic "…" --simulate</code>.</p>
+    </div>
+    <div id="detail" style="display:none">
+      <div class="flex" style="justify-content:space-between; align-items:flex-start">
+        <div>
+          <div id="topic" style="font-size:20px;font-weight:700"></div>
+          <div id="meta" class="muted small"></div>
+        </div>
+        <div class="controls" id="controls"></div>
+      </div>
+      <div class="grid" style="margin:14px 0">
+        <div class="card"><h3>Production progress</h3>
+          <div class="kpi" id="progress">0%</div>
+          <div class="bar"><span id="progress-bar" style="width:0%"></span></div>
+          <div class="muted small" id="progress-note"></div>
+        </div>
+        <div class="card"><h3>Evidence</h3>
+          <div class="kpi" id="claims">0</div>
+          <div class="muted small" id="claims-note">claims</div>
+        </div>
+        <div class="card"><h3>Quality control</h3>
+          <div class="kpi" id="qc">—</div>
+          <div class="muted small" id="qc-note"></div>
+        </div>
+        <div class="card"><h3>Failures</h3>
+          <div class="kpi" id="failures">0</div>
+          <div class="muted small" id="failures-note"></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Active agents &amp; current assignments</h3>
+          <div id="agents"></div>
+        </div>
+        <div class="card">
+          <h3>Evidence approval</h3>
+          <div id="gates"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Production stages</h3>
+        <table>
+          <thead><tr><th>#</th><th>Stage</th><th>Agent</th><th>Status</th><th>Attempts</th><th>Detail</th></tr></thead>
+          <tbody id="stages"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Departments &amp; agent availability</h3>
+        <div id="departments"></div>
+      </div>
+
+      <div class="grid" style="margin-top:14px">
+        <div class="card"><h3>Task routing &amp; dependencies</h3>
+          <div id="task-summary" class="small"></div>
+          <table style="margin-top:8px">
+            <thead><tr><th>Task</th><th>From → To</th><th>Stage</th>
+              <th>Priority</th><th>Status</th></tr></thead>
+            <tbody id="tasks"></tbody>
+          </table>
+        </div>
+        <div class="card"><h3>Human approval required</h3>
+          <div id="approvals"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Agent communication history</h3>
+        <table>
+          <thead><tr><th>At</th><th>Kind</th><th>From</th><th>To</th>
+            <th>Stage</th><th>Detail</th></tr></thead>
+          <tbody id="messages"></tbody>
+        </table>
+      </div>
+
+      <div class="grid" style="margin-top:14px">
+        <div class="card"><h3>Claims ledger</h3><div id="ledger"></div></div>
+        <div class="card"><h3>Failed tasks &amp; errors</h3><div id="errors"></div></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Artefacts</h3>
+        <div id="artifacts" class="small"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Completed documentaries</h3>
+        <div id="completed" class="small"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Deep Scan control panel · start / pause / resume / cancel are durable — the orchestrator checks them between stages. Nothing here publishes anything.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let selected = null, timer = null;
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function pill(status) {
+  const map = {done:'ok', completed:'ok', running:'info', paused:'warn',
+    awaiting_human:'warn', needs_human:'warn', failed:'bad', cancelled:'bad',
+    pending:'idle', skipped:'idle'};
+  return `<span class="pill ${map[status] || 'idle'}">${esc(status)}</span>`;
+}
+async function api(path, opts) {
+  const res = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+function renderProjects(list) {
+  $('projects').innerHTML = list.length ? list.map(p => `
+    <div class="project ${p.id === selected ? 'active' : ''}" data-id="${esc(p.id)}">
+      <div class="t">${esc(p.topic || p.id)}</div>
+      <div class="m">${pill(p.status)} · ${Math.round((p.progress||0)*100)}% · ${esc(p.id)}</div>
+    </div>`).join('') : '<div class="muted small">No productions yet.</div>';
+  document.querySelectorAll('.project').forEach(el => el.onclick = () => {
+    selected = el.dataset.id; loadDetail();
+  });
+}
+async function loadDetail() {
+  if (!selected) { $('empty').style.display='block'; $('detail').style.display='none'; return; }
+  let d;
+  try { d = await api(`/api/project?id=${encodeURIComponent(selected)}`); }
+  catch (e) { $('live').className='pill bad'; $('live').textContent='error'; return; }
+  $('empty').style.display='none'; $('detail').style.display='block';
+  $('topic').textContent = d.topic;
+  $('meta').innerHTML = `${pill(d.status)} · project <code>${esc(d.id)}</code>`
+    + (d.simulated ? ' · <span class="pill warn">SIMULATED</span>' : '')
+    + ` · updated ${esc((d.updated_at||'').replace('T',' ').slice(0,19))}`;
+  $('progress').textContent = Math.round((d.progress||0)*100) + '%';
+  $('progress-bar').style.width = Math.round((d.progress||0)*100) + '%';
+  const done = d.stages.filter(s => ['done','skipped'].includes(s.status)).length;
+  $('progress-note').textContent = `${done}/${d.stages.length} stages · retries ${d.retries||0}`;
+  const lg = d.ledger || {};
+  const bt = lg.by_tier || {};
+  $('claims').textContent = lg.total || 0;
+  $('claims-note').textContent = `KNOWN ${bt.KNOWN||0} · DEBATED ${bt.DEBATED||0} · UNKNOWN ${bt.UNKNOWN||0} · pending approval ${lg.pending_approval||0}`;
+  const qcPassed = d.stages.find(s=>s.id==='qc')?.status === 'done';
+  $('qc').textContent = qcPassed ? 'PASS' : (d.stages.find(s=>s.id==='qc')?.status || 'pending');
+  $('qc-note').textContent = d.qc_failed ? ('failed: ' + d.qc_failed.join(', ')) : 'orchestrator gates run after technical QA';
+  const failed = d.stages.filter(s => s.status === 'failed');
+  $('failures').textContent = failed.length;
+  $('failures-note').textContent = failed.length ? failed.map(s=>s.label).join(', ') : 'no failed stages';
+
+  $('agents').innerHTML = d.agents.map(a => `
+    <div class="agent"><div><strong>${esc(a.label)}</strong><div class="muted small">${esc(a.role)}</div></div>
+    <div>${pill(a.status)}</div></div>`).join('');
+  $('gates').innerHTML = (lg.claims||[]).length ? lg.claims.map(c => `
+    <div class="agent"><div><span class="ledger-tier ${c.tier.toLowerCase()}"></span>
+      <code>${esc(c.id)}</code> ${esc(c.tier)} · ${pill(c.status)}
+      <div class="muted small">${esc(c.text).slice(0,150)}</div></div>
+      ${c.status === 'needs_review' && c.tier !== 'KNOWN'
+        ? `<div class="flex"><button data-approve="${esc(c.id)}" class="primary small">Approve</button>
+           <button data-reject="${esc(c.id)}" class="danger small">Reject</button></div>` : ''}
+    </div>`).join('') : '<div class="muted small">No claims yet.</div>';
+  document.querySelectorAll('[data-approve],[data-reject]').forEach(btn => btn.onclick = async () => {
+    const id = btn.dataset.approve || btn.dataset.reject;
+    const decision = btn.dataset.approve ? 'approved' : 'rejected';
+    await api('/api/approve', {method:'POST', body: JSON.stringify({project: selected, claim_id: id, decision})});
+    loadDetail(); refreshProjects();
+  });
+
+  $('stages').innerHTML = d.stages.map((s, i) => `
+    <tr class="stage-row"><td>${i+1}</td><td>${esc(s.label)}</td>
+    <td class="small">${esc(s.agent)}</td><td>${pill(s.status)}</td>
+    <td>${s.attempts||0}</td><td class="small muted">${esc(s.summary||'')}</td></tr>`).join('');
+  const depts = d.departments || [];
+  $('departments').innerHTML = depts.length ? depts.map(dept => `
+    <div style="margin-bottom:12px">
+      <strong>${esc(dept.label)}</strong>
+      <div class="muted small">${esc(dept.purpose)}</div>
+      ${dept.members.map(m => `<div class="agent">
+        <div><code>${esc(m.name)}</code>${m.lead ? ' <span class="pill info">lead</span>' : ''}
+          <div class="muted small">${esc(m.label)} · reports to ${esc(m.reports_to)}
+          · ${m.completed} completed / ${m.failed} failed</div></div>
+        <div>${pill((m.availability||{}).state || 'idle')}</div></div>`).join('')}
+    </div>`).join('') : '<div class="muted small">No departments.</div>';
+
+  const ts = d.task_store || {summary:{}, tasks:[], failed:[], blocked:[]};
+  const tsum = ts.summary || {};
+  $('task-summary').innerHTML = `total ${tsum.total||0} · active ${tsum.active||0}
+    · completed ${tsum.completed||0} · failed ${tsum.failed||0}
+    · awaiting dependency ${tsum.awaiting_dependency||0}`;
+  $('tasks').innerHTML = (ts.tasks||[]).length ? ts.tasks.map(t => `
+    <tr><td><code>${esc((t.id||'').slice(-8))}</code></td>
+    <td class="small">${esc(t.sender)} → ${esc(t.agent)}</td>
+    <td class="small">${esc(t.stage)}</td><td>${esc(t.priority)}</td>
+    <td>${pill(t.status)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted small">No tasks recorded yet.</td></tr>';
+
+  $('approvals').innerHTML = (d.human_approvals||[]).length
+    ? d.human_approvals.map(a => `<div class="agent"><div>
+        <code>${esc(a.stage)}</code> <span class="pill warn">${esc(a.kind)}</span>
+        <div class="muted small">${esc(a.reason)}</div></div></div>`).join('')
+    : '<div class="muted small">Nothing waiting on a human.</div>';
+
+  $('messages').innerHTML = (d.messages||[]).length ? d.messages.slice().reverse().map(m => `
+    <tr><td class="small muted">${esc((m.at||'').replace('T',' ').slice(11,19))}</td>
+    <td><span class="pill ${m.kind==='error'?'bad':m.kind==='handoff'?'warn':'idle'}">${esc(m.kind)}</span></td>
+    <td class="small">${esc(m.sender)}</td><td class="small">${esc(m.recipient)}</td>
+    <td class="small">${esc(m.stage)}</td>
+    <td class="small muted">${esc(m.summary||'').slice(0,90)}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted small">No messages yet.</td></tr>';
+
+  $('ledger').innerHTML = (d.ledger_markdown || '<div class="muted small">No ledger yet.</div>');
+  const errs = d.stages.flatMap(s => (s.errors||[]).map(e => ({...e, stage:s.label})));
+  $('errors').innerHTML = errs.length ? errs.map(e => `
+    <div class="err"><strong>${esc(e.stage||'')}</strong> ${esc(e.code||'')}: ${esc(e.message||e)}</div>`).join('')
+    : '<div class="muted small">No errors.</div>';
+  $('artifacts').innerHTML = Object.keys(d.artifacts||{}).length
+    ? Object.entries(d.artifacts).map(([k,v]) => `<div><code>${esc(k)}</code> ${esc(v)}</div>`).join('')
+    : '<div class="muted small">None yet.</div>';
+  $('completed').innerHTML = d.completed.length ? d.completed.map(p => `
+    <div class="agent"><div><strong>${esc(p.topic)}</strong>
+      <div class="muted small">${esc(p.id)} · ${esc((p.updated_at||'').slice(0,10))}</div></div>${pill(p.status)}</div>`).join('')
+    : '<div class="muted small">None completed yet.</div>';
+
+  renderControls(d);
+}
+function renderControls(d) {
+  const busy = ['running'].includes(d.status);
+  $('controls').innerHTML = `
+    ${busy ? '' : `<button class="primary" data-cmd="resume">${d.status==='paused'||d.status==='awaiting_human'?'Resume':'Run'}</button>`}
+    <button data-cmd="pause" ${busy?'':'disabled'}>Pause</button>
+    <button class="danger" data-cmd="cancel">Cancel</button>
+    <button data-cmd="tick" title="Advance one stage (headless worker)">Step</button>`;
+  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await api('/api/control', {method:'POST', body: JSON.stringify({project: selected, command: b.dataset.cmd})});
+    } catch (e) { alert(String(e)); }
+    await loadDetail(); await refreshProjects();
+    b.disabled = false;
+  });
+}
+async function refreshProjects() {
+  const data = await api('/api/projects');
+  $('live').className = 'pill ' + (data.worker ? 'ok' : 'info');
+  $('live').textContent = data.worker ? 'worker live' : 'read-only';
+  $('clock').textContent = new Date().toLocaleTimeString();
+  renderProjects(data.projects || []);
+  const completed = (data.projects||[]).filter(p => p.status === 'completed');
+  window.__completed = completed;
+  if (!selected && (data.projects||[]).length) { selected = data.projects[0].id; }
+}
+$('refresh').onclick = () => { refreshProjects().then(loadDetail); };
+$('start').onclick = async () => {
+  const topic = $('topic').value.trim();
+  if (!topic) return;
+  const res = await api('/api/start', {method:'POST', body: JSON.stringify({topic, mode: $('mode').value})});
+  selected = res.id; $('topic').value = '';
+  await refreshProjects(); await loadDetail();
+};
+timer = setInterval(() => { refreshProjects().then(loadDetail).catch(()=>{}); }, 2500);
+refreshProjects().then(loadDetail).catch(()=>{});
+</script>
+</body>
+</html>
