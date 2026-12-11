@@ -751,17 +751,6 @@ def main(argv=None):
             json.dump(pending_review, fh, indent=2)
     write_log(log)
     # Per-run manifest: render time, QA pass rate, upload status — one
-    # Retention contract: record every output file (size + checksum) so the CI
-    # artifact step can prove the MP4s it uploads are the ones this run made.
-    # Best-effort: a manifest failure must not discard finished videos.
-    try:
-        try:
-            from src.run_outputs import write_manifest
-        except ImportError:
-            from run_outputs import write_manifest
-        write_manifest(".")
-    except Exception as exc:  # noqa: BLE001 - never fail a run over bookkeeping
-        print(f"WARNING: could not write run output manifest ({exc})")
     # glanceable metrics file per run (data/run_manifest.json).
     _write_manifest(log, all_outputs, niche, args)
     # Topic memory: record covered topics so future runs do not repeat them.

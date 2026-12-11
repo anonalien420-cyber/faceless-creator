@@ -27,6 +27,7 @@ import subprocess
 from src.orchestrator.adapters import _duration
 from src.orchestrator.agents.base import CapabilityMissing
 from src.orchestrator.ledger import EvidenceLedger
+from src.orchestrator.providers import DEFAULT_PROVIDERS as DEFAULT_PROVIDER_NAMES
 
 EXAMPLE_SOURCES = (
     {"title": "EXAMPLE archive record — replace with a real source",
@@ -135,6 +136,60 @@ class SimulatedAdapters:
                                "manual_sources": 0},
             }
         return self._pipeline_research(topic, config)
+
+    def collect_trends(self, config: dict, manual: list, niche: str) -> dict:
+        """OFFLINE: no collector is ever called during a simulation.
+
+        The repo's own `collect_for_niche(..., manual_only=True)` is used
+        because it is genuinely local (it reads the seed corpus and the manual
+        list, never a socket). Everything network-bound — live RSS, YouTube,
+        TikTok, Reddit, Google Trends — is skipped by `manual_only`.
+
+        That keeps the Hunter exercising its REAL scoring, ranking, database
+        and dedupe code on real seed titles, while the simulation provably
+        makes no request. If the import fails the labelled example candidates
+        are used instead, so an offline demo still completes.
+        """
+        from src.orchestrator.agents.topic_hunter import seeds as seed_corpus
+        from src.trends import collect_for_niche
+        try:
+            top, per, status, audio, deduped = collect_for_niche(
+                dict(config), manual, niche, manual_only=True)
+        except Exception:  # noqa: BLE001 - fall back to the seed corpus
+            top = per = deduped = None
+            status, audio = {}, None
+        entries = list(deduped or top or [])
+        if not entries and manual:
+            entries = list(manual)
+        if not entries:
+            # No manual list supplied: use the repo's OWN seed corpus, which is
+            # local data (no request). The Hunter still ranks it for real.
+            entries = [{"source": "manual_search", "title": subject,
+                        "topic": subject, "url": "", "published": "",
+                        "score": 0, "verified": False, "niche": niche}
+                       for subject, *_ in seed_corpus.SEEDS]
+        status = dict(status or {})
+        status["simulation"] = ("local seed corpus + manual list only; "
+                                "no live collector is called in simulation mode")
+        return {"top": top or [], "per_source": per or {},
+                "status": status, "audio": audio, "entries": entries}
+
+    def niche_list(self, config: dict) -> list[str]:
+        niches = config.get("niches") or []
+        if isinstance(niches, str):
+            return [niches]
+        return [str(n) for n in niches]
+
+    def collect_news(self, feeds) -> tuple:
+        """OFFLINE: no RSS fetch during a simulation."""
+        return [], {"news_rss": "offline simulation: no feed fetched"}, []
+
+    def collect_providers(self, topic: str, providers, limit: int = 4) -> dict:
+        """OFFLINE: report providers as unavailable-in-simulation, never call."""
+        return {"records": [], "counts": {},
+                "unavailable": {name: "offline simulation: provider not called"
+                                for name in (providers or DEFAULT_PROVIDER_NAMES)},
+                "providers": list(providers or DEFAULT_PROVIDER_NAMES)}
 
     def _pipeline_research(self, topic: str, config: dict) -> dict:
         return {

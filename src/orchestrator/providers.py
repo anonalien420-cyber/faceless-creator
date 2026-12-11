@@ -40,6 +40,31 @@ USER_AGENT = ("faceless-creator/orchestrator (research; "
 PROVIDERS: dict[str, Callable[..., list[dict]]] = {}
 
 
+class ProviderUnavailable(RuntimeError):
+    """Raised when a provider cannot answer HERE (key missing, endpoint gone).
+
+    `collect()` records the message in `unavailable`, so a broken integration
+    is reported to the human instead of looking like "no results found".
+    """
+
+
+# A free key is REQUIRED for these (they return 401 without one). Absence is
+# not an error in itself: the provider is simply skipped and reported.
+KEY_REQUIRED: dict[str, str] = {
+    "europeana": "EUROPEANA_API_KEY",
+    "smithsonian": "api.data.gov key (SI_API_KEY / DATA_GOV_API_KEY)",
+}
+
+# Providers whose upstream endpoint no longer serves this call. Kept registered
+# (so their parsing is still testable) but absent from DEFAULT_PROVIDERS.
+DISABLED: dict[str, str] = {
+    "met_museum": ("the Met collection API returns HTTP 410 Gone for the "
+                   "search/objects endpoints; disabled until they publish a "
+                   "working replacement. Gallery records are still reachable "
+                   "through Europeana (with a free key) and Wikimedia Commons."),
+}
+
+
 def register(name: str):
     def wrap(fn):
         PROVIDERS[name] = fn
@@ -53,6 +78,32 @@ def fetch_json(url: str, timeout: int = 20) -> Any:
                                               "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.load(resp)
+
+
+def capability_report() -> dict:
+    """What each provider can actually do RIGHT NOW.
+
+    Returned rather than printed so the dashboard / CLI / tests can show the
+    honest state: `ok`, `needs_key`, or `disabled`.
+    """
+    key_env = {"europeana": ("EUROPEANA_API_KEY",),
+               "smithsonian": ("SI_API_KEY", "DATA_GOV_API_KEY")}
+    report = {}
+    for name in sorted(PROVIDERS):
+        if name in DISABLED:
+            report[name] = {"state": "disabled", "reason": DISABLED[name],
+                            "in_defaults": name in DEFAULT_PROVIDERS}
+            continue
+        required = key_env.get(name, ())
+        if required and not any(os.environ.get(k, "").strip() for k in required):
+            needed = KEY_REQUIRED.get(name, " / ".join(required))
+            report[name] = {
+                "state": "needs_key", "reason": f"requires {needed}",
+                "in_defaults": name in DEFAULT_PROVIDERS}
+            continue
+        report[name] = {"state": "ok", "reason": "",
+                        "in_defaults": name in DEFAULT_PROVIDERS}
+    return report
 
 
 def _clean(text: str, limit: int = 600) -> str:
@@ -153,9 +204,22 @@ def internet_archive(topic: str, limit: int = 6) -> list[dict]:
 
 @register("smithsonian")
 def smithsonian(topic: str, limit: int = 6) -> list[dict]:
-    """Smithsonian Open Access (free; an api.data.gov key only raises limits)."""
+    """Smithsonian Open Access — REQUIRES a free api.data.gov key.
+
+    The old code sent `api_key=` empty and hoped for the best; si.edu rejects
+    that, so the provider always reported zero records. It now asks for the
+    key explicitly and reports the requirement when it is absent.
+    """
+    key = (os.environ.get("SI_API_KEY")
+           or os.environ.get("DATA_GOV_API_KEY") or "").strip()
+    if not key:
+        raise ProviderUnavailable(
+            "Smithsonian Open Access needs a free api.data.gov key: set "
+            "SI_API_KEY (https://api.data.gov/signup). Without it si.edu "
+            "returns an authorisation error")
     url = ("https://api.si.edu/openaccess/api/v1.0/search?q="
-           f"{urllib.parse.quote(topic)}&rows={int(limit)}&api_key=")
+           f"{urllib.parse.quote(topic)}&rows={int(limit)}&api_key="
+           f"{urllib.parse.quote(key)}")
     data = fetch_json(url)
     rows = ((data.get("response") or {}).get("rows") or [])
     out = []
@@ -179,7 +243,14 @@ def smithsonian(topic: str, limit: int = 6) -> list[dict]:
 
 @register("met_museum")
 def met_museum(topic: str, limit: int = 4) -> list[dict]:
-    """Met Museum collection search (free, no key) — object records."""
+    """Met Museum collection search — DISABLED: upstream returns HTTP 410.
+
+    The endpoint is left registered so the response handling stays testable,
+    but it is not in DEFAULT_PROVIDERS. `collect()` reports the reason instead
+    of silently returning no records.
+    """
+    if os.environ.get("FACELESS_ENABLE_MET_API") != "1":
+        raise ProviderUnavailable(DISABLED["met_museum"])
     search = fetch_json("https://collectionapi.metmuseum.org/public/collection/v1/"
                         f"search?q={urllib.parse.quote(topic)}&hasImages=true")
     ids = (search.get("objectIDs") or [])[:int(limit)]
@@ -211,10 +282,16 @@ def europeana(topic: str, limit: int = 6) -> list[dict]:
     wrong, so it can point at a primary source but cannot alone establish a
     KNOWN fact.
     """
-    key = os.environ.get("EUROPEANA_API_KEY", "")
+    key = os.environ.get("EUROPEANA_API_KEY", "").strip()
+    if not key:
+        # Europeana answers HTTP 401 without a key (the old code assumed the
+        # key was optional). A free key at https://pro.europeana.eu/get-api
+        # fixes it; until then the provider is skipped and reported.
+        raise ProviderUnavailable(
+            "Europeana requires a free EUROPEANA_API_KEY "
+            "(https://pro.europeana.eu/get-api); the API returns 401 without one")
     query = urllib.parse.urlencode({
-        "wskey": key, "query": topic, "rows": int(limit), "profile": "standard",
-    } if key else {"query": topic, "rows": int(limit), "profile": "standard"})
+        "wskey": key, "query": topic, "rows": int(limit), "profile": "standard"})
     data = fetch_json(f"https://api.europeana.eu/record/v2/search.json?{query}")
     out = []
     for item in (data.get("items") or [])[:int(limit)]:
@@ -278,9 +355,11 @@ def wikimedia_commons(topic: str, limit: int = 6) -> list[dict]:
 
 # Providers this module can query, in the order the Research Agent tries them.
 # Wikipedia/Wikidata live in src/research.py and are also leads-only.
+# Only providers that work TODAY with no key, or degrade with a clear message.
+# `met_museum` is deliberately absent (HTTP 410 — see DISABLED).
 DEFAULT_PROVIDERS: tuple[str, ...] = ("openalex", "crossref", "internet_archive",
-                                     "met_museum", "smithsonian", "europeana",
-                                     "wikimedia_commons")
+                                     "wikimedia_commons", "smithsonian",
+                                     "europeana")
 
 
 def collect(topic: str, providers: list[str] | tuple[str, ...] | None = None,

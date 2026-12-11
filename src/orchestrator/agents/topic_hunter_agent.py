@@ -162,9 +162,11 @@ class TopicHunterAgent(Agent):
 
         # The repo's own collectors, in manual-only mode (no surprise network),
         # merged with anything else the project supplied.
-        try:
-            from src.trends import collect_for_niche, niche_list
-            scope = niche or (niche_list(config) or [""])[0]
+        collect_trends = getattr(self.adapters, "collect_trends", None)
+        if collect_trends is None:
+            warnings.append("no trend collector adapter bound: no candidates "
+                            "were collected")
+        else:
             manual_entries = []
             for item in manual:
                 if isinstance(item, dict):
@@ -180,12 +182,16 @@ class TopicHunterAgent(Agent):
                     manual_entries.append({"title": str(item), "topic": str(item),
                                            "source": "manual_search",
                                            "verified": True})
-            top, _per, repo_status, _audio, deduped = collect_for_niche(
-                dict(config), manual_entries, scope, manual_only=True)
-            entries.extend(deduped or top)
-            status.update({f"repo:{k}": v for k, v in (repo_status or {}).items()})
-        except Exception as exc:  # noqa: BLE001 - degrade, never fail the cycle
-            warnings.append(f"repo trend collectors unavailable: {exc}")
+            try:
+                niches = (getattr(self.adapters, "niche_list", None)
+                          or (lambda _c: []))(config)
+                scope = niche or (niches or [""])[0]
+                collected = collect_trends(dict(config), manual_entries, scope)
+                entries.extend(collected.get("entries") or [])
+                status.update({f"repo:{k}": v for k, v in
+                               (collected.get("status") or {}).items()})
+            except Exception as exc:  # noqa: BLE001 - degrade, never fail the cycle
+                warnings.append(f"repo trend collectors unavailable: {exc}")
 
         # Optional extra free collectors (keyless RSS). Off by default in tests.
         if config.get("topic_hunter_news", True) and not config.get("research_providers") == []:
@@ -205,35 +211,15 @@ class TopicHunterAgent(Agent):
                 "warnings": warnings}
 
     def _news_entries(self):
-        """Keyless RSS headlines on history/archaeology. Failure is recorded."""
-        import urllib.request
-        import xml.etree.ElementTree as ET
-        entries, status, notes = [], {}, []
-        for name, url, pattern in NEWS_FEEDS:
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": "faceless-hunter"})
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    root = ET.fromstring(resp.read(400_000))
-                items = root.findall(".//item")
-                kept = 0
-                for item in items[:40]:
-                    title = _clean(item.findtext("title") or "")
-                    link = _clean((item.findtext("link") or ""), 300)
-                    published = _clean((item.findtext("pubDate") or ""), 40)
-                    if not title or not re.search(pattern, title):
-                        continue
-                    entries.append({"source": name, "title": title, "topic": "",
-                                    "url": link, "published": published,
-                                    "score": 0, "verified": False,
-                                    "demand_signal": "editorial coverage, not "
-                                                     "audience demand"})
-                    kept += 1
-                status[name] = f"{kept} relevant headline(s)"
-                notes.append(f"{name}: headlines are coverage signals used only "
-                             "for the competition gap, never for audience interest")
-            except Exception as exc:  # noqa: BLE001
-                status[name] = f"unavailable ({type(exc).__name__})"
-        return entries, status, notes
+        """Keyless RSS headlines — ADAPTER-OWNED (never fetched by the agent).
+
+        The agent asks the adapter for the parsed feed; the simulated harness
+        answers "offline simulation", so no socket is opened in simulation.
+        """
+        collect_news = getattr(self.adapters, "collect_news", None)
+        if collect_news is None:
+            return [], {"news_rss": "no news adapter bound"}, []
+        return collect_news(NEWS_FEEDS)
 
     # -------------------------------------------------------------- probe
     @staticmethod
@@ -259,11 +245,15 @@ class TopicHunterAgent(Agent):
             results.setdefault(direct_topic, self._probe(direct_topic, providers))
         return results
 
-    @staticmethod
-    def _probe(topic, providers):
+    def _probe(self, topic, providers):
+        """Provider probe — adapter-owned so simulation cannot reach the network."""
+        collect_providers = getattr(self.adapters, "collect_providers", None)
+        if collect_providers is None:
+            return {"records": [], "counts": {},
+                    "unavailable": {"all": "no provider adapter bound"},
+                    "providers": []}
         try:
-            from src.orchestrator import providers as provider_mod
-            return provider_mod.collect(topic, providers, limit=4)
+            return collect_providers(topic, providers, 4)
         except Exception as exc:  # noqa: BLE001
             return {"records": [], "counts": {}, "unavailable": {"all": str(exc)},
                     "providers": []}
@@ -274,7 +264,13 @@ class TopicHunterAgent(Agent):
         for cand in candidates:
             probe = probes.get(cand["topic"]) or {}
             scored.append(self._score(cand, probe))
-        if direct_topic:
+        # The direct topic normally arrives through discover(pin=...) already.
+        # Only synthesise it when it is genuinely absent, otherwise the human's
+        # choice appears twice on the shortlist.
+        already_present = any(str(c.get("topic", "")).strip().lower()
+                              == str(direct_topic or "").strip().lower()
+                              for c in candidates)
+        if direct_topic and not already_present:
             scored.append(self._score(
                 {"topic": direct_topic, "framing": "", "origin": "human_supplied",
                  "source": "human-supplied topic", "entries": [], "sources": [],

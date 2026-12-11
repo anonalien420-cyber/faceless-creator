@@ -1023,8 +1023,12 @@ class TopicHunterAgentTests(unittest.TestCase):
                  "topic": "the lost city nobody can place",
                  "url": "https://example.org/r/1", "published": "2026-12-04",
                  "score": 420.0, "verified": True}
-        with mock.patch("src.trends.collect_for_niche",
-                        return_value=([entry], {}, {"reddit": "live"}, {}, [entry])):
+        # Live collectors are reached through the adapter hook, so that is
+        # the seam to stub (and the reason simulation can never reach them).
+        with mock.patch.object(self.adapters, "collect_trends",
+                               return_value={"top": [entry], "per_source": {},
+                                             "status": {"reddit": "live"},
+                                             "audio": None, "entries": [entry]}):
             result = self._run()
         top = result["outputs"]["shortlist"][0]
         self.assertEqual(top["topic_name"], "the lost city nobody can place")
@@ -1075,7 +1079,13 @@ class TopicHunterAgentTests(unittest.TestCase):
         self.assertEqual(result["outputs"]["selection"]["topic"],
                          "the lost observatory of Mount Graham")
         self.assertEqual(result["outputs"]["selection"]["mode"], "direct")
-        self.assertTrue(result["outputs"]["shortlist"][-1]["human_supplied"])
+        # The human's topic is selected and flagged, exactly ONCE (it used to
+        # be pinned by discovery AND appended by the ranker).
+        human_cards = [c for c in result["outputs"]["shortlist"]
+                       if c.get("human_supplied")]
+        self.assertEqual(len(human_cards), 1)
+        self.assertEqual(human_cards[0]["topic_name"],
+                         "the lost observatory of Mount Graham")
 
     def test_an_exhausted_database_says_so_instead_of_repeating(self):
         from src.orchestrator.agents.topic_hunter import seeds as seed_corpus
@@ -1131,9 +1141,19 @@ class ResearchProviderTests(unittest.TestCase):
         self.assertIn("openalex", outcome["unavailable"])
         self.assertEqual(outcome["records"][0]["url"], "https://doi.org/10.1/ok")
 
-    def test_every_registered_provider_is_keyless(self):
+    def test_every_registered_provider_is_classified(self):
+        """Corrected claim: NOT every provider is keyless (they never were).
+
+        The audit found Europeana 401s without a key and Smithsonian needs a
+        free api.data.gov key, while the Met's endpoint is HTTP 410. Each
+        provider is now classified, and only the Met (disabled) is out of
+        DEFAULT_PROVIDERS.
+        """
         from src.orchestrator import providers
-        self.assertEqual(set(providers.PROVIDERS), set(providers.DEFAULT_PROVIDERS))
+        report = providers.capability_report()
+        self.assertEqual(set(report), set(providers.PROVIDERS))
+        self.assertEqual(set(providers.DEFAULT_PROVIDERS),
+                         set(providers.PROVIDERS) - set(providers.DISABLED))
 
     def test_europeana_parses_and_marks_records_as_leads(self):
         from src.orchestrator import providers
@@ -1142,7 +1162,10 @@ class ResearchProviderTests(unittest.TestCase):
             "guid": "https://www.europeana.eu/item/123",
             "dcDescription": ["Harbour remains"], "year": ["2001"],
             "dataProvider": ["A Museum"]}]}
-        with mock.patch.object(providers, "fetch_json", return_value=payload):
+        # Europeana needs its free key; without it the API 401s, so the test
+        # supplies one rather than pretending the provider is keyless.
+        with mock.patch.object(providers, "fetch_json", return_value=payload), \
+                mock.patch.dict(os.environ, {"EUROPEANA_API_KEY": "free-key"}):
             records = providers.europeana("harbour", limit=5)
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["title"], "A Roman harbour")
@@ -1232,11 +1255,13 @@ class ResearchAgentTests(unittest.TestCase):
         task = contracts.make_task("research", self.agent.name, self.project.id,
                                    payload={"topic": "the drowned city of Heracleion"},
                                    attempt=1)
-        with mock.patch("src.orchestrator.providers.collect",
-                        return_value={"records": [record],
-                                      "counts": {"openalex": 1},
-                                      "unavailable": {"crossref": "offline"},
-                                      "providers": ["openalex", "crossref"]}):
+        # The providers are reached THROUGH the bound adapter (that is what
+        # keeps simulation offline), so the seam to stub is the adapter hook.
+        with mock.patch.object(self.adapters, "collect_providers",
+                               return_value={"records": [record],
+                                             "counts": {"openalex": 1},
+                                             "unavailable": {"crossref": "offline"},
+                                             "providers": ["openalex", "crossref"]}):
             result = self.agent.handle(task, self._context())
         self.assertEqual(result["status"], "success")
         urls = [f["source"].get("url") for f in result["outputs"]["facts"]]

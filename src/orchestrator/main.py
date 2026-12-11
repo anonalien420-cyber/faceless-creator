@@ -528,7 +528,7 @@ def main(argv=None) -> int:
                                  "status", "resume", "pause", "cancel", "approve",
                                  "approve-production", "list", "dashboard", "tick",
                                  "produce", "departments", "tasks", "revise",
-                                 "rework", "feedback"],
+                                 "rework", "feedback", "providers"],
                         help="orchestrator command")
     parser.add_argument("--project", default="", help="project id")
     parser.add_argument("--project-id", default="", help="explicit new project id")
@@ -610,8 +610,33 @@ def main(argv=None) -> int:
         "revise": cmd_revise,
         "rework": cmd_rework,
         "feedback": cmd_feedback,
+        "providers": cmd_providers,
     }
     return handlers[args.command](args)
+
+
+def cmd_providers(args) -> int:
+    """Show what each research provider can actually do RIGHT NOW.
+
+    `disabled` and `needs_key` are honest states, not errors: the point is that
+    a broken integration can never look like "no results found".
+    """
+    from src.orchestrator import providers
+    report = providers.capability_report()
+    width = max(len(name) for name in report) if report else 10
+    for name in sorted(report):
+        state = report[name]
+        marker = {"ok": "[ok]      ", "needs_key": "[needs key]",
+                  "disabled": "[disabled] "}.get(state["state"], "[?]       ")
+        default = "default" if state["in_defaults"] else "not in defaults"
+        line = f"{marker} {name:<{width}}  {default}"
+        if state["reason"]:
+            line += f"  — {state['reason']}"
+        print(line)
+    blocked = [n for n, s in report.items() if s["state"] != "ok"]
+    print(f"\n{len(report)} provider(s); {len(blocked)} not fully usable: "
+          f"{', '.join(sorted(blocked)) or 'none'}")
+    return 0
 
 
 def cmd_departments(args) -> int:

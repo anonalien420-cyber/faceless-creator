@@ -114,3 +114,70 @@ Known constraints (unchanged): this sandbox blocks outbound HTTPS except
 GitHub/PyPI, so live research/topic collection cannot be demonstrated here —
 the Research Agent reports "no sourced facts" honestly rather than inventing
 any. `YT_API_KEY` is optional (free) for live YouTube trends.
+
+## 6. Stabilization audit (2026-12-09) — what was wrong, what was fixed
+
+This section records defects found **after** the collaboration layer shipped,
+because they were real and a reviewer must be able to see them.
+
+### 6.1 Simulation was not isolated (real bug)
+
+The claim "simulation mode never touches the network" was **false**. The
+Research Agent imported `src.orchestrator.providers` and called `collect()`
+itself; the Topic Hunter called `src.trends.collect_for_niche` and opened RSS
+sockets directly. `SimulatedAdapters` only replaced the *first* layer
+(Wikipedia), so a "simulated" run still reached live APIs.
+
+**Fix.** Every network path now goes through the bound adapter —
+`collect_providers`, `collect_trends`, `collect_news`, `niche_list`.
+`RealAdapters` owns the live calls; `SimulatedAdapters` answers offline.
+`src/orchestrator/agents/trend_scout_agent.py` (superseded, unregistered) was
+deleted because it kept a direct `src.trends` import.
+
+**Proof.** `tests/test_simulation_isolation.py` (9 tests) booby-traps
+`providers.fetch_json` and `urllib.request.urlopen` to raise, then requires a
+full documentary run and a full discovery run to complete; and statically
+forbids the agent package from importing `urllib.request`, `requests`,
+`http.client`, `socket`, `src.orchestrator.providers`, `src.research` or
+`src.trends`.
+
+### 6.2 Three providers were silently broken
+
+| Provider | Observed | Was reported as | Now |
+| --- | --- | --- | --- |
+| `met_museum` | HTTP 410 Gone | "0 records" | `disabled` with reason, out of `DEFAULT_PROVIDERS`; re-enable with `FACELESS_ENABLE_MET_API=1` |
+| `europeana` | HTTP 401 | "0 records" | raises `ProviderUnavailable` naming `EUROPEANA_API_KEY` + the 401 |
+| `smithsonian` | auth error | "0 records" (sent `api_key=` empty) | raises `ProviderUnavailable` naming `SI_API_KEY` / `DATA_GOV_API_KEY` |
+
+`providers.capability_report()` classifies every provider `ok` / `needs_key` /
+`disabled`; `python -m src.orchestrator.main providers` prints it. A failing
+provider lands in `unavailable` with its reason and is **never** counted as a
+successful zero. `tests/test_provider_capabilities.py` (13 tests) covers this.
+
+### 6.3 The direct-topic double entry
+
+Because the simulated collector returned no entries, a latent bug was hidden:
+a human-supplied direct topic was added by `discover(pin=...)` *and* again by
+`_rank`, so it appeared twice on the shortlist. Fixed by only synthesising the
+card when it is genuinely absent.
+
+### 6.4 Claims corrected
+
+- "344 tests pass" → the suite is now **375 tests, 0 failures, 6 skips**
+  (skips: 4 kokoro TTS, 1 Pillow, 1 opt-in live e2e).
+- "Phase 0 P1–P7" → **P6 and P7 were never defined or built.** They are now
+  defined with measurable criteria in `docs/phase-plan.md`: P6 is **DONE**,
+  P7 is **PARTIAL / open** (the live chain cannot run here).
+- "Europeana and Wikimedia Commons are free (`EUROPEANA_API_KEY` is optional)"
+  → Europeana **requires** the key; it returns 401 without one.
+- "No paid services, no mandatory keys" → still true, but a free key IS
+  mandatory to use Smithsonian or Europeana. Every other provider works keyless.
+
+### 6.5 End-to-end acceptance
+
+`tests/test_e2e_acceptance.py` proves the orchestrator chain end to end:
+the offline chain renders a real MP4 (1080×1920, valid `ftyp`), writes a QA
+report, and populates departments and the task store with all ten contract
+fields per task; `publish_prep` produces a `dry_run` plan with `public=False`
+that a simulation can never clear. Each agent's adapter call is asserted
+individually, so "connected" means *called*, not merely *available*.

@@ -18,8 +18,6 @@ One command dispatches to every stage, so you do not need to remember
     faceless doctor
     faceless ops backup | restore --archive ... | quota --service youtube
     faceless engage --scripts data/scripts_long.json
-    faceless deepscan start --topic "..." | sim --topic "..." | dashboard
-    faceless deepscan status | approve --claim clm-0002 --decision approved
 
 Each subcommand forwards its remaining args to that module's main(),
 so every existing flag keeps working. `faceless` with no subcommand
@@ -52,8 +50,6 @@ COMMANDS = {
     "doctor": "src.doctor",
     "ops": "src.ops",
     "engage": "src.engage",
-    # Multi-agent documentary production (additive; see docs/orchestrator.md).
-    "deepscan": "src.orchestrator.main",
 }
 
 

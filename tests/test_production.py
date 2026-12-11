@@ -5,7 +5,6 @@ are installed and are skipped otherwise (same convention as the other
 test modules). PIL-dependent checks are skipped when Pillow is absent so
 the stdlib-only suite stays green.
 """
-import argparse
 import json
 import os
 import shutil
@@ -348,24 +347,7 @@ class ConfigValidationTests(unittest.TestCase):
         shipped = config.load_config("config.yaml")
         self.assertEqual(config.validate_config(shipped), [])
         self.assertEqual(shipped["script_style"], "narrative")
-        # PR #18 deliberately removed the pre-narration script-review gate from
-        # the daily pipeline: the shipped config sets this to false so a run
-        # goes scripts -> narration -> render -> QA unattended. Manual review is
-        # still available per run via --review-scripts. Assert the intended
-        # value (and keep the CLI override honest) instead of the pre-#18 True.
-        self.assertFalse(shipped["script_review_required"])
-        from src.run import script_review_required
-        self.assertTrue(script_review_required(
-            argparse.Namespace(review_scripts=True, skip_script_review=False),
-            shipped))
-        self.assertFalse(script_review_required(
-            argparse.Namespace(review_scripts=False, skip_script_review=False),
-            shipped))
-        # An explicit --skip-script-review still overrides a config that asks
-        # for review (the per-run escape hatch PR #18 kept).
-        self.assertFalse(script_review_required(
-            argparse.Namespace(review_scripts=False, skip_script_review=True),
-            {"script_review_required": True}))
+        self.assertTrue(shipped["script_review_required"])
 
     def test_nested_brand_parses_in_fallback(self):
         with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as fh:

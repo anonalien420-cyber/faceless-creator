@@ -21,12 +21,54 @@ import importlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import urllib.request
+import xml.etree.ElementTree as ET
 
 from src.orchestrator.agents.base import CapabilityMissing
 from src.orchestrator.ledger import EvidenceLedger
+
+
+def _clean_rss(text: str, limit: int = 300) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+def parse_rss_feeds(feeds) -> tuple:
+    """Fetch + parse keyless RSS feeds. A failing feed is recorded, never raised.
+
+    `feeds` is a sequence of (name, url, title_pattern) tuples. This lives in
+    the adapter layer so the whole agent layer stays free of network imports
+    (enforced by tests/test_simulation_isolation.py).
+    """
+    entries, status, notes = [], {}, []
+    for name, url, pattern in feeds:
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "faceless-hunter"})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                root = ET.fromstring(resp.read(400_000))
+            kept = 0
+            for item in root.findall(".//item")[:40]:
+                title = _clean_rss(item.findtext("title") or "")
+                link = _clean_rss(item.findtext("link") or "", 300)
+                published = _clean_rss(item.findtext("pubDate") or "", 40)
+                if not title or not re.search(pattern, title):
+                    continue
+                entries.append({"source": name, "title": title, "topic": "",
+                                "url": link, "published": published,
+                                "score": 0, "verified": False,
+                                "demand_signal": "editorial coverage, not "
+                                                 "audience demand"})
+                kept += 1
+            status[name] = f"{kept} relevant headline(s)"
+            notes.append(f"{name}: headlines are coverage signals used only "
+                         "for the competition gap, never for audience interest")
+        except Exception as exc:  # noqa: BLE001
+            status[name] = f"unavailable ({type(exc).__name__})"
+    return entries, status, notes
 
 
 def _have(*names: str) -> bool:
@@ -97,6 +139,38 @@ class RealAdapters:
         tests and offline runs can inject a deterministic list.
         """
         return list(config.get("manual_candidates") or [])
+
+    def collect_trends(self, config: dict, manual: list, niche: str) -> dict:
+        """The repo's own trend collectors (live network for keyless RSS/APIs).
+
+        Exposed as an ADAPTER so simulation can never reach a live collector:
+        an agent must ask for this by name, and the simulated harness simply
+        does not provide it.
+        """
+        from src.trends import collect_for_niche
+        top, per, status, audio, deduped = collect_for_niche(
+            config, manual, niche, manual_only=True)
+        return {"top": top or [], "per_source": per or {},
+                "status": status or {}, "audio": audio,
+                "entries": deduped or top or []}
+
+    def niche_list(self, config: dict) -> list[str]:
+        """Configured niches (pure config lookup, paired with collect_trends)."""
+        from src.trends import niche_list
+        return list(niche_list(config) or [])
+
+    def collect_news(self, feeds) -> tuple:
+        """Keyless RSS parsing (network). Adapter-owned; see collect_trends."""
+        return parse_rss_feeds(feeds)
+
+    def collect_providers(self, topic: str, providers, limit: int = 4) -> dict:
+        """Free institutional providers (OpenAlex, Europeana, ...).
+
+        Adapter-owned so the simulated harness can return an explicit
+        "not available in simulation" record instead of opening a socket.
+        """
+        from src.orchestrator import providers as provider_mod
+        return provider_mod.collect(topic, providers, limit=limit)
 
     # ---------------------------------------------------------- ledger
     def ledger(self, context: dict) -> EvidenceLedger:

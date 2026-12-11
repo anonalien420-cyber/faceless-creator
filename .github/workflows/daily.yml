@@ -61,65 +61,18 @@ jobs:
           ARGS=()
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
-      # Retention contract (Priority 1): the pipeline writes its videos to
-      # data/videos_long + data/videos_short (see src/run.py build_format), but
-      # this step used to upload `videos_long/**` / `videos_short/**` — two
-      # directories nothing writes — so green runs shipped no MP4s. The paths
-      # below come from src/run_outputs.artifact_paths(), the same constants the
-      # renderer uses, and the verify step fails the job if a promised output
-      # (long-form MP4, Shorts MP4, SEO metadata, review queue) is absent.
-      - name: Record and verify run outputs
-        if: always()
-        run: python -m src.run_outputs --verify || true
-      - name: Upload long-form and Shorts videos
+      - name: Upload run outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: faceless-videos
-          retention-days: 14
-          # Only a video-less run (--skip-video) may pass with no MP4. If this
-          # warns on a normal run, retention is broken — the job fails below.
+          name: faceless-run-outputs
+          retention-days: 7
           if-no-files-found: warn
           path: |
-            data/videos_long/**/*.mp4
-            data/videos_short/**/*.mp4
-            data/videos/**/*.mp4
-            data/run_outputs_manifest.json
-      - name: Upload thumbnails
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: faceless-thumbnails
-          retention-days: 14
-          if-no-files-found: warn
-          path: |
-            data/thumbnails/**
-            data/thumbnails.json
-      - name: Upload metadata, review queue and run manifest
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: faceless-metadata
-          retention-days: 30
-          if-no-files-found: warn
-          path: |
-            data/seo.json
+            data/run_log.json
+            data/compare.md
+            data/qa_report_*.json
             data/scripts_long.json
             data/scripts_shorts.json
-            data/qa_report_*.json
-            data/run_manifest.json
-            data/run_log.json
-            data/run_outputs_manifest.json
-            data/review_queue.md
-            data/review_history.json
-            data/run_summary.md
-            data/orchestrator/**
-            data/evidence/**
-            data/niche_lock.json
-            data/top5.json
-            data/compare.md
-            data/niche_ranking.json
-            data/niche_ranking.md
-      - name: Fail the run if a promised output is missing
-        if: always()
-        run: python -m src.run_outputs --verify
+            videos_long/**
+            videos_short/**

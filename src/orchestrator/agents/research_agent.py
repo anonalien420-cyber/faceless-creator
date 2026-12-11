@@ -77,15 +77,23 @@ class ResearchAgent(Agent):
                  and (f["source"].get("title") or f["source"].get("url"))]
 
         # ---- layer 2: free institutional providers.
+        # Reached ONLY through the adapter: the simulated harness returns an
+        # explicit "not called" record, so a simulation can never open a
+        # socket here (see tests/test_simulation_isolation.py).
         provider_result = {"records": [], "counts": {}, "unavailable": {},
                            "providers": []}
-        try:
-            from src.orchestrator import providers as provider_mod
-            provider_result = provider_mod.collect(
-                topic, config.get("research_providers") or resources.get("providers"),
-                limit=int(config.get("research_provider_limit", 6) or 6))
-        except Exception as exc:  # noqa: BLE001
-            warnings.append(f"institutional providers failed: {exc}")
+        collect_providers = getattr(self.adapters, "collect_providers", None)
+        if collect_providers is None:
+            warnings.append("no provider adapter bound: institutional "
+                            "providers were not queried")
+        else:
+            try:
+                provider_result = collect_providers(
+                    topic,
+                    config.get("research_providers") or resources.get("providers"),
+                    int(config.get("research_provider_limit", 6) or 6))
+            except Exception as exc:  # noqa: BLE001
+                warnings.append(f"institutional providers failed: {exc}")
         for record in provider_result.get("records") or []:
             text = _record_line(record)
             if text and record.get("url"):
