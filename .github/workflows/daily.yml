@@ -81,7 +81,8 @@ jobs:
             EP=$(grep -v '^\s*#' episodes/queue.txt | sed '/^\s*$/d' | head -n1 || true)
           fi
           if [ -z "$EP" ]; then
-            echo "Queue is empty: add an approved episode id to episodes/queue.txt."; exit 1
+            echo "::notice::Queue is empty, nothing to render today. Add an approved episode id to episodes/queue.txt."
+            echo "EMPTY_QUEUE=1" >> "$GITHUB_ENV"; exit 0
           fi
           case "$EP" in episodes/*) DIR="$EP";; *) DIR="episodes/$EP";; esac
           python -m src.explainer "$DIR" --check
@@ -97,7 +98,7 @@ jobs:
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
       - name: Upload explainer outputs
-        if: ${{ always() && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
+        if: ${{ always() && env.EMPTY_QUEUE != '1' && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
         uses: actions/upload-artifact@v4
         with:
           name: explainer-video

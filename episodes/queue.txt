@@ -1,1 +1,2 @@
-antikythera-mechanism
+# One approved episode id per line. The daily run renders the first one.
+# antikythera-mechanism  (paused by owner 2026-12-15)
