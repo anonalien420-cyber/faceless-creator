@@ -313,14 +313,14 @@ class Frame:
         r = np.sqrt(nx * nx * 0.85 + ny * ny)
         self.vignette = (1.0 - 0.38 * np.clip((r - 0.55) / 0.75, 0, 1) ** 1.6)[..., None]
         rng = np.random.default_rng(seed)
-        self.grain = [rng.normal(0, 5.5, (height // 2, width // 2)).astype(np.float32)
+        self.grain = [rng.normal(0, 3.0, (height // 2, width // 2)).astype(np.float32)
                       for _ in range(6)]
 
     def finish(self, img, n, grade=True):
         arr = np.asarray(img, dtype=np.float32)
         if grade:
             arr = arr * self.vignette
-            g = self.grain[n % len(self.grain)]
+            g = self.grain[(n // 3) % len(self.grain)]  # held grain compresses far better
             g = np.repeat(np.repeat(g, 2, axis=0), 2, axis=1)[: self.h, : self.w]
             arr = arr + g[..., None]
         return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
@@ -662,7 +662,7 @@ def render_scene_segment(job):
     enc = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{width}x{height}", "-r", str(FPS), "-i", "-",
-         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-tune", "film", "-pix_fmt", "yuv420p",
          "-r", str(FPS), out], stdin=subprocess.PIPE)
     total = int(round(duration * FPS))
     label = _scene_label(scene)
