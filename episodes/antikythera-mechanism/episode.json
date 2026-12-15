@@ -334,7 +334,8 @@
   "format": "long",
   "voice": "bm_george",
   "speed": 0.92,
-  "music": "assets/music/deep-scan-bed.ogg",
+  "music": "assets/music/lightless-dawn-kevin-macleod.ogg",
+  "music_credit": "\"Lightless Dawn\" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 3.0 License, http://creativecommons.org/licenses/by/3.0/",
   "cutouts": {
    "gear": "art/gear_cutout.png"
   },
