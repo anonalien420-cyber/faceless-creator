@@ -21,25 +21,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowWiringTests(unittest.TestCase):
-    def test_daily_artifact_paths_include_data_and_fail_without_mp4(self):
+    def test_daily_renders_approved_explainer_queue_and_fails_without_mp4(self):
         text = (ROOT / ".github/workflows/daily.yml").read_text(encoding="utf-8")
-        self.assertIn("data/videos_long/**", text)
-        self.assertIn("data/videos_short/**", text)
-        self.assertIn("data/videos_short/**/*.ass", text)
-        self.assertIn("data/**/*.srt", text)
-        self.assertIn("data/credits.md", text)
-        self.assertIn("episodes/**", text)
-        self.assertIn("data/thumbnails/**", text)
-        self.assertIn("data/review_queue.md", text)
-        self.assertIn("data/run_log.json", text)
-        self.assertIn("data/qa_report", text)
+        self.assertIn("episodes/queue.txt", text)
+        self.assertIn("python -m src.explainer \"$DIR\" --check", text)
+        self.assertIn("data/explainer/**/*.mp4", text)
+        self.assertIn("data/explainer/**/*.srt", text)
+        self.assertIn("data/explainer/**/description.md", text)
         self.assertIn("if-no-files-found: error", text)
         self.assertIn("retention-days: 14", text)
         self.assertIn("episode:", text)
-        for line in text.splitlines():
-            stripped = line.strip()
-            self.assertFalse(stripped.startswith("videos_long"))
-            self.assertFalse(stripped.startswith("videos_short"))
+        # Trend mode may only propose ideas; it must never render video.
+        self.assertIn("--skip-video", text)
+        self.assertNotIn("--upload", text)
 
     def test_weekly_write_permission_is_job_scoped(self):
         import yaml

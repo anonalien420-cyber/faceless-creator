@@ -1,0 +1,90 @@
+# Explainer videos: 2D cartoon + real footage, fact-gated
+
+`src/explainer.py` renders the channel's flagship format: a narrated history
+explainer that cuts between original 2D cartoon illustrations and real,
+licensed archival photos and footage. It replaces the auto-trend long-form
+path, which researched the wrong Wikipedia article (for example, "cover-up
+tattoos" for a pyramid video), narrated filler over unrelated stock, and still
+passed QA.
+
+```bash
+python -m src.explainer episodes/antikythera-mechanism --check    # gate only
+python -m src.explainer episodes/antikythera-mechanism            # full render
+python -m src.explainer episodes/antikythera-mechanism --scenes 1-4 --out /tmp/proof
+```
+
+Outputs go to `data/explainer/<id>/`: the MP4 (1920x1080, 30 fps, H.264
+CRF 18, AAC, -14 LUFS), an `.srt`, a `description.md` with every source URL
+and media credit, and `explainer_report.json`.
+
+## How "100% factual" is enforced
+
+Software cannot guarantee truth. What it can do is refuse to render anything
+that has not been sourced and approved. The gate blocks the render when:
+
+- `audit.research_approved` or `audit.script_approved` is not `true`.
+  A human flips these after checking every claim against its sources.
+- A narrated scene has no `claim_ids`, or cites a claim that doesn't exist.
+- A claim has no source URL, or a KNOWN claim cites only lead sources
+  (Wikipedia, Wikidata, YouTube, Reddit, blogs). Those are leads, not evidence.
+- A DEBATED or UNKNOWN claim is narrated without hedging ("may", "points to",
+  "remains unknown", and so on).
+- A real photo or clip has no allowed licence (public domain, CC0, CC BY,
+  CC BY-SA, or the Pexels/Pixabay licence), no credit, or no source page.
+  NC and ND licences are rejected.
+- A cartoon doesn't declare `ai_generated` or `original_art`.
+
+Cartoons illustrate sourced narration; they are never evidence. Every
+cartoon scene is labelled ILLUSTRATION on screen (or a stronger label, such as
+ILLUSTRATIVE RECONSTRUCTION). Real media carries a PHOTO or FOOTAGE chip plus
+a credit line.
+
+## Package format (`episodes/<id>/episode.json`)
+
+```json
+{
+  "research": {"claims": [
+    {"id": "c11", "classification": "KNOWN", "text": "...",
+     "sources": [{"title": "...", "url": "https://www.nature.com/articles/nature05357", "publisher": "Nature"}]}
+  ]},
+  "audit": {"research_approved": true, "script_approved": true},
+  "explainer": {
+    "title": "...", "voice": "bm_george", "speed": 0.92,
+    "music": "assets/music/deep-scan-bed.ogg", "cutouts": {"gear": "art/gear_cutout.png"},
+    "scenes": [
+      {"id": "s11", "narration": "...", "claim_ids": ["c11"], "lower_third": "Saros dial",
+       "visual": {"kind": "cartoon", "file": "art/c06_eclipse.jpg", "ai_generated": true,
+                  "motion": "push_in", "fx": ["stars"]}},
+      {"id": "s12", "narration": "...", "claim_ids": ["c12"],
+       "visual": {"kind": "footage", "url": "https://upload.wikimedia.org/...ogv",
+                  "source_page": "https://commons.wikimedia.org/wiki/File:...",
+                  "license": "CC BY 4.0", "credit": "Freeth et al. 2021", "start": 13}}
+    ]}
+}
+```
+
+- `kind`: `cartoon`, `photo`, `footage`, or `title`.
+- `motion`: `push_in`, `pull_out`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `drift`, `still`.
+- `fx`: `dust`, `bubbles`, `light_rays`, `stars`, `flicker`. `gear_overlay` adds the rotating gear cut-out.
+- Photos whose shape doesn't fit the frame are shown matted on a blurred copy of themselves, not stretched or cropped.
+- Real media is downloaded from `url` at render time and cached in `data/explainer_cache/`.
+  Do not commit large video files. Cartoon art is committed in `art/`.
+
+## Making the cartoon art
+
+Cartoons are made when the episode is written, not in CI, because generating
+consistent premium illustrations needs an image model. Keep one style prompt
+per channel so every episode matches:
+
+> Premium hand-drawn 2D cartoon illustration, confident ink linework, gouache
+> texture, subtle paper grain, cinematic lighting. Palette: Aegean teal, deep
+> navy, warm ochre, bronze, verdigris, cream. 16:9, no text, no letters, no logos.
+
+Illustrate only what the narration states. If a detail is unknown (a face,
+a workshop, a city), keep it generic or silhouetted.
+
+## Daily workflow
+
+`.github/workflows/daily.yml` renders the first id in `episodes/queue.txt`.
+Remove an id once it's published. The `ideas` dispatch mode runs the old
+trend pipeline with `--skip-video`, so it only proposes topics.

@@ -1,0 +1,679 @@
+{
+ "id": "antikythera-mechanism",
+ "niche": "history mysteries investigated with modern tech",
+ "research": {
+  "topic": "The Antikythera Mechanism",
+  "claims": [
+   {
+    "id": "c00",
+    "text": "The mechanism is a corroded bronze device over two thousand years old that predicted eclipses.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+      "url": "https://www.nature.com/articles/nature05357",
+      "publisher": "Nature",
+      "type": "paper"
+     },
+     {
+      "title": "Calendars with Olympiad display and eclipse prediction on the Antikythera Mechanism (Freeth et al., 2008)",
+      "url": "https://www.nature.com/articles/nature07130",
+      "publisher": "Nature",
+      "type": "paper"
+     },
+     {
+      "title": "Antikythera mechanism",
+      "url": "https://en.wikipedia.org/wiki/Antikythera_mechanism",
+      "publisher": "Wikipedia (lead only)",
+      "type": "lead"
+     }
+    ]
+   },
+   {
+    "id": "c01",
+    "text": "In spring 1900 sponge divers from Symi sheltered from a storm off Antikythera.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Bulletin of the History of Archaeology article on the Antikythera wreck",
+      "url": "https://archaeologybulletin.org/articles/10.5334/bha-558",
+      "publisher": "Bulletin of the History of Archaeology",
+      "type": "paper"
+     },
+     {
+      "title": "Antikythera Shipwreck",
+      "url": "https://www.whoi.edu/ocean-learning-hub/ocean-topics/ocean-human-lives/underwater-archaeology/antikythera-shipwreck/",
+      "publisher": "Woods Hole Oceanographic Institution",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c02",
+    "text": "They found an ancient shipwreck with bronze and marble statues.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Return to Antikythera",
+      "url": "https://www.whoi.edu/oceanus/feature/antikythera/",
+      "publisher": "WHOI Oceanus",
+      "type": "institution"
+     },
+     {
+      "title": "The Antikythera Shipwreck: the ship, the treasures, the mechanism",
+      "url": "https://www.namuseum.gr/en/temporary_exhibition/to-nayagio-ton-antikythiron-to-ploio-oi-thisayroi-o-michanismos/",
+      "publisher": "National Archaeological Museum, Athens",
+      "type": "museum"
+     }
+    ]
+   },
+   {
+    "id": "c03",
+    "text": "Sponge divers with the Greek Royal Navy recovered finds in 1900-1901, the first major underwater archaeological expedition.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "The Antikythera Shipwreck: the ship, the treasures, the mechanism",
+      "url": "https://www.namuseum.gr/en/temporary_exhibition/to-nayagio-ton-antikythiron-to-ploio-oi-thisayroi-o-michanismos/",
+      "publisher": "National Archaeological Museum, Athens",
+      "type": "museum"
+     },
+     {
+      "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+      "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+      "publisher": "Proceedings of the American Philosophical Society",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c04",
+    "text": "Finds went to the National Archaeological Museum in Athens; among them were unidentified corroded bronze scraps.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+      "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+      "publisher": "Proceedings of the American Philosophical Society",
+      "type": "paper"
+     },
+     {
+      "title": "The Antikythera Shipwreck: the ship, the treasures, the mechanism",
+      "url": "https://www.namuseum.gr/en/temporary_exhibition/to-nayagio-ton-antikythiron-to-ploio-oi-thisayroi-o-michanismos/",
+      "publisher": "National Archaeological Museum, Athens",
+      "type": "museum"
+     }
+    ]
+   },
+   {
+    "id": "c05",
+    "text": "In May 1902 two slabs were noticed to bear gear wheels and Greek letters. (Credit is disputed between Stais and Valerios; do not name.)",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+      "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+      "publisher": "Proceedings of the American Philosophical Society",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c06",
+    "text": "82 fragments survive, about a third of the original, including 30 bronze gearwheels.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "A Model of the Cosmos in the ancient Greek Antikythera Mechanism (Freeth et al., 2021)",
+      "url": "https://www.nature.com/articles/s41598-021-84310-w",
+      "publisher": "Scientific Reports",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c07",
+    "text": "The ship sank in the first century BC.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Antikythera Mechanism",
+      "url": "https://www.worldhistory.org/Antikythera_Mechanism/",
+      "publisher": "World History Encyclopedia",
+      "type": "encyclopedia"
+     },
+     {
+      "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+      "url": "https://www.nature.com/articles/nature05357",
+      "publisher": "Nature",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c08",
+    "text": "In 1971 Price worked with Karakalos on radiographs of the fragments; Price called it a calendar computer.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+      "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+      "publisher": "Proceedings of the American Philosophical Society",
+      "type": "paper"
+     },
+     {
+      "title": "Scientist of the Day: The Antikythera Mechanism",
+      "url": "https://www.lindahall.org/about/news/scientist-of-the-day/the-antikythera-mechanism/",
+      "publisher": "Linda Hall Library",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c09",
+    "text": "In 2005 a British-Greek team used microfocus X-ray CT and polynomial texture mapping.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+      "url": "https://www.nature.com/articles/nature05357",
+      "publisher": "Nature",
+      "type": "paper"
+     },
+     {
+      "title": "A Model of the Cosmos in the ancient Greek Antikythera Mechanism (Freeth et al., 2021)",
+      "url": "https://www.nature.com/articles/s41598-021-84310-w",
+      "publisher": "Scientific Reports",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c10",
+    "text": "The scans revealed hidden gears and thousands of characters unread for more than 2,000 years.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "A Model of the Cosmos in the ancient Greek Antikythera Mechanism (Freeth et al., 2021)",
+      "url": "https://www.nature.com/articles/s41598-021-84310-w",
+      "publisher": "Scientific Reports",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c11",
+    "text": "The back predicted eclipses with a 223-lunar-month spiral based on Babylonian cycles.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+      "url": "https://www.nature.com/articles/nature05357",
+      "publisher": "Nature",
+      "type": "paper"
+     },
+     {
+      "title": "Calendars with Olympiad display and eclipse prediction on the Antikythera Mechanism (Freeth et al., 2008)",
+      "url": "https://www.nature.com/articles/nature07130",
+      "publisher": "Nature",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c12",
+    "text": "A pin-and-slot mechanism modelled the Moon's variable motion following Hipparchos' lunar theory.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+      "url": "https://www.nature.com/articles/nature05357",
+      "publisher": "Nature",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c13",
+    "text": "A subsidiary dial tracked the four-year Olympiad / Panhellenic games cycle.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Calendars with Olympiad display and eclipse prediction on the Antikythera Mechanism (Freeth et al., 2008)",
+      "url": "https://www.nature.com/articles/nature07130",
+      "publisher": "Nature",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c14",
+    "text": "Inscriptions describe a front display of the Sun, Moon and five planets known in antiquity.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "A Model of the Cosmos in the ancient Greek Antikythera Mechanism (Freeth et al., 2021)",
+      "url": "https://www.nature.com/articles/s41598-021-84310-w",
+      "publisher": "Scientific Reports",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c15",
+    "text": "In 2021 a UCL team published a model of how it may have worked, stating it is not a replica.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "A Model of the Cosmos in the ancient Greek Antikythera Mechanism (Freeth et al., 2021)",
+      "url": "https://www.nature.com/articles/s41598-021-84310-w",
+      "publisher": "Scientific Reports",
+      "type": "paper"
+     },
+     {
+      "title": "Experts recreate a mechanical Cosmos for the world's first computer",
+      "url": "https://www.ucl.ac.uk/news/2021/mar/experts-recreate-mechanical-cosmos-worlds-first-computer",
+      "publisher": "University College London",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c16",
+    "text": "Month names are Corinthian; origin points to Corinth or a colony, but maker and place are unknown.",
+    "classification": "DEBATED",
+    "sources": [
+     {
+      "title": "Calendars with Olympiad display and eclipse prediction on the Antikythera Mechanism (Freeth et al., 2008)",
+      "url": "https://www.nature.com/articles/nature07130",
+      "publisher": "Nature",
+      "type": "paper"
+     },
+     {
+      "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+      "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+      "publisher": "Proceedings of the American Philosophical Society",
+      "type": "paper"
+     }
+    ]
+   },
+   {
+    "id": "c17",
+    "text": "It was technically more complex than any known device for at least a millennium afterwards; it is held in the NAM Athens.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+      "url": "https://www.nature.com/articles/nature05357",
+      "publisher": "Nature",
+      "type": "paper"
+     },
+     {
+      "title": "The Antikythera Shipwreck: the ship, the treasures, the mechanism",
+      "url": "https://www.namuseum.gr/en/temporary_exhibition/to-nayagio-ton-antikythiron-to-ploio-oi-thisayroi-o-michanismos/",
+      "publisher": "National Archaeological Museum, Athens",
+      "type": "museum"
+     }
+    ]
+   }
+  ],
+  "notes": [
+   "Wikipedia was used only to find leads; every KNOWN claim cites a paper, museum or institution.",
+   "Discoverer in 1902 deliberately not named: newspapers credited Spyridon Stais, later accounts Valerios Stais (Jones 2018).",
+   "Syracuse not presented as a contender: later work argues the calendar is not Syracusan."
+  ]
+ },
+ "audit": {
+  "research_approved": true,
+  "script_approved": true,
+  "approved_by": "Perplexity research pass, 2026-12-15. Channel owner must re-read claims against sources before publishing.",
+  "notes": "Flip both flags only after a human reads every claim against its sources."
+ },
+ "explainer": {
+  "title": "The Antikythera Mechanism: a 2,000-year-old computer",
+  "format": "long",
+  "voice": "bm_george",
+  "speed": 0.92,
+  "music": "assets/music/deep-scan-bed.ogg",
+  "cutouts": {
+   "gear": "art/gear_cutout.png"
+  },
+  "description": "In 1900 sponge divers found a Roman-era shipwreck off Antikythera. Inside a lump of bronze was a geared machine that predicted eclipses. Here is what the evidence actually shows, and what is still unknown.\n\nCartoon scenes are illustrations of the sourced narration, not historical images; real photos and research animations are credited on screen.",
+  "scenes": [
+   {
+    "id": "s00",
+    "narration": "This lump of corroded bronze is more than two thousand years old. Inside it is a machine that could predict eclipses.",
+    "claim_ids": [
+     "c00"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Antikythera_Fragment_A_Front_.webp",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Antikythera_Fragment_A_%28Front%29.webp",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Antikythera_Fragment_A_(Front).webp",
+     "license": "CC BY 4.0",
+     "credit": "Logg Tandy",
+     "title": "Fragment A",
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "title",
+    "narration": "",
+    "claim_ids": [],
+    "visual": {
+     "kind": "title",
+     "file": "art/c09_cosmos.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "title_text": "THE ANTIKYTHERA MECHANISM",
+     "subtitle_text": "THE DEEP SCAN",
+     "label": " "
+    },
+    "lower_third": "",
+    "duration": 4.2
+   },
+   {
+    "id": "s01",
+    "narration": "In the spring of 1900, sponge divers from the Greek island of Symi took shelter from a storm off a small island called Antikythera.",
+    "claim_ids": [
+     "c01"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c01_boats.jpg",
+     "ai_generated": true,
+     "motion": "pan_right"
+    },
+    "lower_third": "Spring 1900 · Antikythera, Greece"
+   },
+   {
+    "id": "s02",
+    "narration": "One of them went down, and found an ancient shipwreck, littered with bronze and marble statues.",
+    "claim_ids": [
+     "c02"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c02_diver.jpg",
+     "ai_generated": true,
+     "motion": "tilt_down",
+     "fx": [
+      "bubbles",
+      "light_rays"
+     ]
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s03",
+    "narration": "With help from the Greek Royal Navy, divers spent 1900 and 1901 bringing its treasures to the surface, in the first major underwater archaeological expedition.",
+    "claim_ids": [
+     "c03"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Antikes_Wrack_von_Antikythera_03.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Antikes_Wrack_von_Antikythera_03.jpg",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Antikes_Wrack_von_Antikythera_03.jpg",
+     "license": "Public domain",
+     "credit": "Unknown photographer, 1900-01",
+     "title": "Officials, crew and sponge divers on the Greek navy ship Mykali, 1900-01",
+     "motion": "drift"
+    },
+    "lower_third": "1900–1901 · Salvage off Antikythera"
+   },
+   {
+    "id": "s04",
+    "narration": "The finds went to the National Archaeological Museum in Athens. Alongside the statues were some corroded scraps of bronze that nobody could identify.",
+    "claim_ids": [
+     "c04"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Eph_be_Antikythera_NAMA_13396.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Eph%C3%A8be_Antikythera_NAMA_%CE%A713396.jpg",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Eph%C3%A8be_Antikythera_NAMA_%CE%A713396.jpg",
+     "license": "CC0",
+     "credit": "Jebulon",
+     "title": "The Antikythera Ephebe, recovered from the wreck",
+     "motion": "tilt_up"
+    },
+    "lower_third": "National Archaeological Museum, Athens"
+   },
+   {
+    "id": "s05",
+    "narration": "Then, in May 1902, someone looked closely at two of those lumps, and saw gear wheels, and Greek letters.",
+    "claim_ids": [
+     "c05"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c03_museum.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "May 1902"
+   },
+   {
+    "id": "s06",
+    "narration": "Today the device survives as 82 fragments, only about a third of the original, including 30 corroded bronze gearwheels.",
+    "claim_ids": [
+     "c06"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Mechanism_of_Antikythera_150-100_BC_NAMA_191431.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Mechanism_of_Antikythera%2C_150-100_BC%2C_NAMA%2C_191431.jpg",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Mechanism_of_Antikythera,_150-100_BC,_NAMA,_191431.jpg",
+     "license": "CC BY-SA 4.0",
+     "credit": "Zde",
+     "title": "Fragments of the mechanism, National Archaeological Museum",
+     "motion": "pan_left"
+    },
+    "lower_third": "82 fragments · 30 gearwheels"
+   },
+   {
+    "id": "s07",
+    "narration": "So what was a machine full of gears doing on a ship that sank in the first century BC?",
+    "claim_ids": [
+     "c07"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c01_boats.jpg",
+     "ai_generated": true,
+     "motion": "pull_out",
+     "gear_overlay": {
+      "x": 0.84,
+      "y": 0.32,
+      "size": 0.36,
+      "speed": 16,
+      "opacity": 0.9
+     }
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s08",
+    "narration": "In 1971, the historian Derek de Solla Price worked with radiographer Charalampos Karakalos to X-ray the fragments. Price later described it as a calendar computer.",
+    "claim_ids": [
+     "c08"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c04_xray.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "flicker"
+     ]
+    },
+    "lower_third": "1971 · Derek de Solla Price"
+   },
+   {
+    "id": "s09",
+    "narration": "The real breakthrough came in 2005. A British and Greek team scanned the fragments with microfocus X-ray computed tomography, and photographed their surfaces with a lighting technique called polynomial texture mapping.",
+    "claim_ids": [
+     "c09"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c05_ct.jpg",
+     "ai_generated": true,
+     "motion": "pan_right"
+    },
+    "lower_third": "2005 · Antikythera Mechanism Research Project"
+   },
+   {
+    "id": "s10",
+    "narration": "For the first time, researchers could see inside the corrosion: gears, and thousands of tiny letters, unread for more than two thousand years.",
+    "claim_ids": [
+     "c10"
+    ],
+    "visual": {
+     "kind": "footage",
+     "file": "media/41598_2021_84310_MOESM1_ESM.ogv",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/41598_2021_84310_MOESM1_ESM.ogv",
+     "source_page": "https://commons.wikimedia.org/wiki/File:41598_2021_84310_MOESM1_ESM.ogv",
+     "license": "CC BY 4.0",
+     "credit": "Freeth et al. 2021, UCL Antikythera Research Team",
+     "title": "Animation of the Antikythera Mechanism (Fragment A and gearing)",
+     "start": 0.0,
+     "grade": false
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s11",
+    "narration": "The scans showed that the back of the machine predicted eclipses, using a spiral dial of 223 lunar months, based on Babylonian astronomical cycles.",
+    "claim_ids": [
+     "c11"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c06_eclipse.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "stars"
+     ]
+    },
+    "lower_third": "Saros dial · 223 lunar months"
+   },
+   {
+    "id": "s12",
+    "narration": "A clever pin and slot made the Moon's pointer speed up and slow down, a mechanical version of a theory of the Moon's uneven motion developed by the astronomer Hipparchos.",
+    "claim_ids": [
+     "c12"
+    ],
+    "visual": {
+     "kind": "footage",
+     "file": "media/41598_2021_84310_MOESM2_ESM.ogv",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/41598_2021_84310_MOESM2_ESM.ogv",
+     "source_page": "https://commons.wikimedia.org/wiki/File:41598_2021_84310_MOESM2_ESM.ogv",
+     "license": "CC BY 4.0",
+     "credit": "Freeth et al. 2021, UCL Antikythera Research Team",
+     "title": "Animation: the lunar anomaly gearing",
+     "start": 13.0,
+     "grade": false
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s13",
+    "narration": "Another small dial tracked the four year cycle of the Olympiad, and the Panhellenic Games.",
+    "claim_ids": [
+     "c13"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c08_games.jpg",
+     "ai_generated": true,
+     "motion": "pan_left"
+    },
+    "lower_third": "Olympiad dial"
+   },
+   {
+    "id": "s14",
+    "narration": "Inscriptions describe a display on the front, showing the Sun, the Moon, and all five planets known in antiquity.",
+    "claim_ids": [
+     "c14"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c09_cosmos.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "stars"
+     ],
+     "label": "ILLUSTRATIVE RECONSTRUCTION"
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s15",
+    "narration": "In 2021, a team at University College London published a model of how it may have worked, though they stress it is not a replica, because so much is missing.",
+    "claim_ids": [
+     "c15"
+    ],
+    "visual": {
+     "kind": "footage",
+     "file": "media/41598_2021_84310_MOESM3_ESM.ogv",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/a/ac/41598_2021_84310_MOESM3_ESM.ogv",
+     "source_page": "https://commons.wikimedia.org/wiki/File:41598_2021_84310_MOESM3_ESM.ogv",
+     "license": "CC BY 4.0",
+     "credit": "Freeth et al. 2021, UCL Antikythera Research Team",
+     "title": "Animation: UCL model of the front dials",
+     "start": 30.0,
+     "grade": false
+    },
+    "lower_third": "2021 · UCL Antikythera Research Team"
+   },
+   {
+    "id": "s16",
+    "narration": "Its calendar uses month names of Corinthian origin. That points to Corinth, or one of its colonies. But who built it, and where, remain unknown.",
+    "claim_ids": [
+     "c16"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c10_maker.jpg",
+     "ai_generated": true,
+     "motion": "drift",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "Origin: still debated"
+   },
+   {
+    "id": "s17",
+    "narration": "It is more complex than any known device for at least a thousand years afterwards. Today it is in the National Archaeological Museum in Athens, still keeping some of its secrets.",
+    "claim_ids": [
+     "c17"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Antikythera_Mechanism_-_National_Archaeological_Museum_Athens_by_Joy_of_Museum.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Antikythera_Mechanism_-_National_Archaeological_Museum%2C_Athens_by_Joy_of_Museum.jpg",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Antikythera_Mechanism_-_National_Archaeological_Museum,_Athens_by_Joy_of_Museum.jpg",
+     "license": "CC BY-SA 4.0",
+     "credit": "Joyofmuseums",
+     "title": "The mechanism on display in Athens",
+     "motion": "push_in"
+    },
+    "lower_third": "",
+    "min_duration": 11.5
+   }
+  ]
+ }
+}

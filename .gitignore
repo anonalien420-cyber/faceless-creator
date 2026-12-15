@@ -61,3 +61,7 @@ data/credits.json
 data/credits.md
 data/videos*/*.cover.jpg
 *.cover.jpg
+
+# Explainer renderer cache and outputs
+data/explainer/
+data/explainer_cache/

@@ -1,31 +1,34 @@
-name: Daily faceless videos (1 long + 2 Shorts)
+name: Daily explainer (approved episode queue)
 
-# Daily cadence (see README.md "Sourced narrative scripts"):
-# - This workflow runs at 12:00 UTC daily = 06:00 CST / 07:00 CDT Chicago.
-# - One scheduled run generates BOTH formats for one niche: 1 long-form
-#   video (from the #1 topic) + 2 Shorts (from #2 and #3). Counts are capped at 1 + 2.
-# - The full pipeline runs end to end: scripts -> narration -> render -> QA.
-#   This workflow does not upload. A real upload needs --upload,
-#   UPLOAD_ENABLED=true, and an approval.json. Videos stay in the artifact.
-# - A human review queue (data/review_queue.md) is written with every run;
-#   videos are Unlisted + human review by default, never auto-published.
-# - Peak times are general audience windows, NOT a guarantee of popularity.
+# What the daily run does now:
+# - Renders the next APPROVED explainer package listed in episodes/queue.txt
+#   with src/explainer.py: 2D cartoon scenes + real archival photos/footage,
+#   Kokoro bm_george narration, karaoke captions, credits and sources.
+# - The fact/rights gate refuses to render unless every narrated scene cites
+#   a claim, KNOWN claims have non-Wikipedia sources, DEBATED claims are
+#   hedged, every real asset has an allowed licence + credit, and a human set
+#   audit.research_approved + audit.script_approved.
+# - Auto-trend mode no longer renders videos. It only proposes topic ideas
+#   (scripts, no video) for a human or research bot to vet into a package.
+# - Nothing is uploaded. The MP4, SRT and description land in the artifact.
 on:
   schedule:
-    - cron: "0 12 * * *"  # 12:00 UTC daily — full pipeline
+    - cron: "0 12 * * *"  # 12:00 UTC daily
   workflow_dispatch:
     inputs:
-      niche:
-        description: "Niche to create videos for (empty = top-ranked niche with data)"
+      episode:
+        description: "Episode id or directory to render (empty = first in episodes/queue.txt)"
         required: false
         default: ""
-      episode:
-        description: "Approved episode directory (episode.json). Empty = auto trends."
+      mode:
+        description: "explainer = render package; ideas = propose trend topics only"
+        required: false
+        default: "explainer"
+      niche:
+        description: "Niche for ideas mode (empty = top-ranked)"
         required: false
         default: ""
 
-# One daily run at a time per ref. Do not cancel a render that is already
-# encoding; a second dispatch waits.
 concurrency:
   group: daily-faceless-${{ github.ref }}
   cancel-in-progress: false
@@ -36,7 +39,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,75 +64,58 @@ jobs:
           pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
           python -m spacy download en_core_web_sm
-      - name: Run daily pipeline
+      - name: Cache archival media
+        uses: actions/cache@v4
+        with:
+          path: data/explainer_cache
+          key: explainer-media-${{ hashFiles('episodes/**/episode.json') }}
+          restore-keys: explainer-media-
+      - name: Render next approved explainer
+        if: ${{ github.event_name == 'schedule' || inputs.mode != 'ideas' }}
         env:
-          YT_API_KEY: ${{ secrets.YT_API_KEY }}
-          # Optional. Upload stays off unless a human also sets UPLOAD_ENABLED
-          # and an approval.json exists. This workflow never passes --upload.
-          # PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          # Pass inputs through the environment to avoid shell injection.
-          NICHE_INPUT: ${{ inputs.niche }}
           EPISODE_INPUT: ${{ inputs.episode }}
         run: |
           set -euo pipefail
-          ARGS=()
-          if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
-          if [ -n "${EPISODE_INPUT:-}" ]; then
-            # Approved package. The audit flags are the gate; do not also
-            # stop for the config script-review checkpoint.
-            ARGS+=(--episode "$EPISODE_INPUT")
-          else
-            # Scheduled CI has no operator at the script checkpoint.
-            # This flag is the explicit bypass of script_review_required.
-            # A local `python -m src.run` without it still stops.
-            ARGS+=(--skip-script-review)
+          EP="${EPISODE_INPUT:-}"
+          if [ -z "$EP" ]; then
+            EP=$(grep -v '^\s*#' episodes/queue.txt | sed '/^\s*$/d' | head -n1 || true)
           fi
-          python -m src.run "${ARGS[@]}"
-      - name: Require at least one MP4
-        if: always()
+          if [ -z "$EP" ]; then
+            echo "Queue is empty: add an approved episode id to episodes/queue.txt."; exit 1
+          fi
+          case "$EP" in episodes/*) DIR="$EP";; *) DIR="episodes/$EP";; esac
+          python -m src.explainer "$DIR" --check
+          python -m src.explainer "$DIR" --out "data/explainer/$(basename "$DIR")" --workers 4
+      - name: Propose topic ideas (no video)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ideas' }}
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          NICHE_INPUT: ${{ inputs.niche }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          mp4s=(data/videos_long/*.mp4 data/videos_short/*.mp4)
-          if [ ${#mp4s[@]} -eq 0 ]; then
-            echo "ERROR: pipeline produced no MP4 under data/videos_long or data/videos_short."
-            exit 1
-          fi
-          echo "MP4s produced:"
-          du -h "${mp4s[@]}"
-      - name: Upload rendered MP4s
-        if: always()
+          ARGS=(--skip-video --skip-script-review)
+          if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
+          python -m src.run "${ARGS[@]}"
+      - name: Upload explainer outputs
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
         uses: actions/upload-artifact@v4
         with:
-          name: faceless-videos
+          name: explainer-video
           retention-days: 14
           if-no-files-found: error
           path: |
-            data/videos_long/**/*.mp4
-            data/videos_short/**/*.mp4
-            data/videos_long/**/*.ass
-            data/videos_short/**/*.ass
-            data/videos_long/**/*.srt
-            data/videos_short/**/*.srt
-      - name: Upload run outputs
-        if: always()
+            data/explainer/**/*.mp4
+            data/explainer/**/*.srt
+            data/explainer/**/description.md
+            data/explainer/**/explainer_report.json
+      - name: Upload idea outputs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ideas' }}
         uses: actions/upload-artifact@v4
         with:
-          name: faceless-run-outputs
+          name: topic-ideas
           retention-days: 14
           if-no-files-found: warn
           path: |
-            data/run_log.json
-            data/compare.md
-            data/qa_report*.json
             data/scripts_long.json
             data/scripts_shorts.json
             data/review_queue.md
-            data/thumbnails/**
-            data/credits.json
-            data/credits.md
-            data/videos_long/**
-            data/videos_short/**
-            data/**/*.ass
-            data/**/*.srt
-            episodes/**

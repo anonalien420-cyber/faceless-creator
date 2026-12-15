@@ -12,6 +12,7 @@ Peak times help timing; they do not guarantee popularity.
 
 ## Documentation
 
+- [Explainer videos](docs/explainer.md): the flagship format. 2D cartoon plus real archival footage, every line sourced, with a gate that refuses unsourced or unlicensed scenes. Sample: `episodes/antikythera-mechanism`.
 - [Setup](docs/setup.md) — install, ffmpeg, keys, Docker, quick start.
 - [Architecture](docs/architecture.md) — pipeline, modules, data flow, engine.
 - [Operations](docs/operations.md) — daily run, scheduling, review, caching, metrics.
