@@ -97,12 +97,12 @@ jobs:
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
       - name: Upload explainer outputs
-        if: always()
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
         uses: actions/upload-artifact@v4
         with:
           name: explainer-video
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: error
           path: |
             data/explainer/**/*.mp4
             data/explainer/**/*.srt

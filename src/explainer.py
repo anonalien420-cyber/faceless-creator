@@ -210,7 +210,7 @@ def narrate_scene(text, out_wav, voice, speed, engine="kokoro"):
             import narrate as nar
         spoken = text
         try:
-            from src.pronounce import load_lexicon, apply_lexicon
+            from src.pronounce import apply_lexicon, load_lexicon
             spoken = apply_lexicon(text, load_lexicon(os.path.join(ROOT, "data", "pronunciations.yaml")))
         except Exception:
             pass
@@ -234,7 +234,7 @@ def narrate_scene(text, out_wav, voice, speed, engine="kokoro"):
     if words and len(words) != len(display):
         words = _realign(display, words, duration)
     elif words:
-        words = [dict(w, text=d) for w, d in zip(words, display)]
+        words = [dict(w, text=d) for w, d in zip(words, display, strict=False)]
     else:
         words = _even_words(display, duration)
     return duration, words
@@ -603,7 +603,7 @@ class Overlay:
                 active_i = i
         if active_i >= 0 and t > current[active_i]["end"] + 0.25:
             active_i = -1
-        for i, (w, wd) in enumerate(zip(text_words, widths)):
+        for i, (w, wd) in enumerate(zip(text_words, widths, strict=False)):
             color = ACCENT if i == active_i else CREAM
             draw.text((x + 2, y + 3), w, font=self.cap_font, fill=(0, 0, 0, 220))
             draw.text((x, y), w, font=self.cap_font, fill=color + (255,))
@@ -705,7 +705,7 @@ def build_audio(scene_audio, durations, music, out, workdir):
     total = sum(durations)
     inputs, filters, labels = [], [], []
     offset = 0.0
-    for i, (wav, dur) in enumerate(zip(scene_audio, durations)):
+    for i, (wav, dur) in enumerate(zip(scene_audio, durations, strict=False)):
         if wav:
             inputs += ["-i", wav]
             idx = len(inputs) // 2 - 1
@@ -769,7 +769,7 @@ def write_srt(scene_words, durations, path):
         m, s = divmod(r, 60)
         return f"{int(h):02d}:{int(m):02d}:{int(s):02d},{int((s % 1) * 1000):03d}"
     cues, offset = [], 0.0
-    for words, dur in zip(scene_words, durations):
+    for words, dur in zip(scene_words, durations, strict=False):
         for ph in _wrap_words(words, 42):
             cues.append((offset + LEAD_IN + ph[0]["start"], offset + LEAD_IN + ph[-1]["end"],
                          " ".join(w["text"] for w in ph)))
@@ -864,7 +864,7 @@ def render(path, out_dir=None, scenes_spec=None, voice=None, speed=None, engine=
               "voice": f"{engine}:{voice}@{speed}", "scenes": [
                   {"id": s["id"], "kind": (s.get("visual") or {}).get("kind"),
                    "duration": round(d, 2), "claims": s.get("claim_ids", [])}
-                  for s, d in zip(scenes, durations)], "gate": "passed"}
+                  for s, d in zip(scenes, durations, strict=False)], "gate": "passed"}
     with open(os.path.join(out_dir, "explainer_report.json"), "w") as fh:
         json.dump(report, fh, indent=2)
     print(f"[explainer] wrote {final} ({report['duration']:.1f}s)")

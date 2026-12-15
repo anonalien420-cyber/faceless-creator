@@ -1,9 +1,11 @@
 """Fact/rights gate for the explainer renderer (src/explainer.py)."""
-import copy
-import json
 import os
+import sys
+import unittest
 
-from src import explainer
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from src import explainer  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAPER = {"title": "Paper", "url": "https://www.nature.com/articles/nature05357", "publisher": "Nature"}
@@ -29,77 +31,83 @@ def _episode():
     }
 
 
-def test_valid_package_passes():
-    assert explainer.gate(_episode()) == []
+
+class ExplainerGateTests(unittest.TestCase):
+    def test_valid_package_passes(self):
+        assert explainer.gate(_episode()) == []
 
 
-def test_requires_both_approvals():
-    ep = _episode()
-    ep["audit"]["script_approved"] = False
-    assert any("script_approved" in p for p in explainer.gate(ep))
-
-
-def test_narration_without_claims_is_blocked():
-    ep = _episode()
-    ep["explainer"]["scenes"][0]["claim_ids"] = []
-    assert any("no claim_ids" in p for p in explainer.gate(ep))
-
-
-def test_unknown_claim_id_is_blocked():
-    ep = _episode()
-    ep["explainer"]["scenes"][0]["claim_ids"] = ["c99"]
-    assert any("unknown claim c99" in p for p in explainer.gate(ep))
-
-
-def test_wikipedia_only_known_claim_is_blocked():
-    ep = _episode()
-    ep["research"]["claims"][0]["sources"] = [WIKI]
-    assert any("only lead sources" in p for p in explainer.gate(ep))
-
-
-def test_unsourced_claim_is_blocked():
-    ep = _episode()
-    ep["research"]["claims"][0]["sources"] = []
-    assert any("no sources" in p for p in explainer.gate(ep))
-
-
-def test_debated_claim_needs_hedging():
-    ep = _episode()
-    ep["explainer"]["scenes"][1]["narration"] = "It was built in Corinth."
-    assert any("without hedging" in p for p in explainer.gate(ep))
-
-
-def test_real_asset_needs_allowed_licence_and_credit():
-    for bad in ("", "CC BY-NC 4.0", "All rights reserved", "CC BY-ND 4.0"):
+    def test_requires_both_approvals(self):
         ep = _episode()
-        ep["explainer"]["scenes"][1]["visual"]["license"] = bad
-        assert any("licence" in p for p in explainer.gate(ep)), bad
-    ep = _episode()
-    del ep["explainer"]["scenes"][1]["visual"]["credit"]
-    assert any("credit" in p for p in explainer.gate(ep))
+        ep["audit"]["script_approved"] = False
+        assert any("script_approved" in p for p in explainer.gate(ep))
 
 
-def test_cartoon_must_declare_provenance():
-    ep = _episode()
-    del ep["explainer"]["scenes"][0]["visual"]["ai_generated"]
-    assert any("ai_generated" in p for p in explainer.gate(ep))
+    def test_narration_without_claims_is_blocked(self):
+        ep = _episode()
+        ep["explainer"]["scenes"][0]["claim_ids"] = []
+        assert any("no claim_ids" in p for p in explainer.gate(ep))
 
 
-def test_cartoon_is_always_labelled():
-    scene = _episode()["explainer"]["scenes"][0]
-    assert explainer._scene_label(scene) == "ILLUSTRATION"
+    def test_unknown_claim_id_is_blocked(self):
+        ep = _episode()
+        ep["explainer"]["scenes"][0]["claim_ids"] = ["c99"]
+        assert any("unknown claim c99" in p for p in explainer.gate(ep))
 
 
-def test_sample_episode_passes_gate_and_sources_are_not_leads():
-    path = os.path.join(ROOT, "episodes", "antikythera-mechanism")
-    ep, _ = explainer.load_package(path)
-    assert explainer.gate(ep) == []
-    text = explainer.sources_markdown(ep)
-    assert "nature.com" in text and "wikipedia.org" not in text
+    def test_wikipedia_only_known_claim_is_blocked(self):
+        ep = _episode()
+        ep["research"]["claims"][0]["sources"] = [WIKI]
+        assert any("only lead sources" in p for p in explainer.gate(ep))
 
 
-def test_caption_phrases_break_on_punctuation():
-    words = [{"text": w, "start": i, "end": i + 1}
-             for i, w in enumerate("In 1900, divers found a wreck.".split())]
-    phrases = explainer._wrap_words(words, 40)
-    assert [" ".join(w["text"] for w in p) for p in phrases] == ["In 1900,", "divers found a wreck."]
+    def test_unsourced_claim_is_blocked(self):
+        ep = _episode()
+        ep["research"]["claims"][0]["sources"] = []
+        assert any("no sources" in p for p in explainer.gate(ep))
+
+
+    def test_debated_claim_needs_hedging(self):
+        ep = _episode()
+        ep["explainer"]["scenes"][1]["narration"] = "It was built in Corinth."
+        assert any("without hedging" in p for p in explainer.gate(ep))
+
+
+    def test_real_asset_needs_allowed_licence_and_credit(self):
+        for bad in ("", "CC BY-NC 4.0", "All rights reserved", "CC BY-ND 4.0"):
+            ep = _episode()
+            ep["explainer"]["scenes"][1]["visual"]["license"] = bad
+            assert any("licence" in p for p in explainer.gate(ep)), bad
+        ep = _episode()
+        del ep["explainer"]["scenes"][1]["visual"]["credit"]
+        assert any("credit" in p for p in explainer.gate(ep))
+
+
+    def test_cartoon_must_declare_provenance(self):
+        ep = _episode()
+        del ep["explainer"]["scenes"][0]["visual"]["ai_generated"]
+        assert any("ai_generated" in p for p in explainer.gate(ep))
+
+
+    def test_cartoon_is_always_labelled(self):
+        scene = _episode()["explainer"]["scenes"][0]
+        assert explainer._scene_label(scene) == "ILLUSTRATION"
+
+
+    def test_sample_episode_passes_gate_and_sources_are_not_leads(self):
+        path = os.path.join(ROOT, "episodes", "antikythera-mechanism")
+        ep, _ = explainer.load_package(path)
+        assert explainer.gate(ep) == []
+        text = explainer.sources_markdown(ep)
+        assert "nature.com" in text and "wikipedia.org" not in text
+
+
+    def test_caption_phrases_break_on_punctuation(self):
+        words = [{"text": w, "start": i, "end": i + 1}
+                 for i, w in enumerate("In 1900, divers found a wreck.".split())]
+        phrases = explainer._wrap_words(words, 40)
+        assert [" ".join(w["text"] for w in p) for p in phrases] == ["In 1900,", "divers found a wreck."]
+
+
+if __name__ == "__main__":
+    unittest.main()
