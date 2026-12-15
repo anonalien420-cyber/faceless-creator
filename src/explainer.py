@@ -446,7 +446,7 @@ class SceneRenderer:
 
     def fx(self, frame, t):
         effects = self.visual.get("fx") or []
-        if not effects:
+        if not effects and not self.visual.get("gear_overlay"):
             return frame
         layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
@@ -571,9 +571,11 @@ class Overlay:
             return
         tw = draw.textlength(text, font=self.credit_font)
         x = self.w - tw - int(self.w * 0.03)
-        y = int(self.h * 0.955)
-        draw.text((x + 1, y + 1), text, font=self.credit_font, fill=(0, 0, 0, 200))
-        draw.text((x, y), text, font=self.credit_font, fill=(235, 228, 214, 215))
+        y = int(self.h * 0.952)
+        pad = 8
+        draw.rounded_rectangle((x - pad, y - pad * 0.6, x + tw + pad, y + self.credit_font.size + pad * 0.8),
+                               radius=6, fill=(10, 16, 22, 150))
+        draw.text((x, y), text, font=self.credit_font, fill=(235, 228, 214, 235))
 
     def caption(self, draw, phrases, t):
         current = None
