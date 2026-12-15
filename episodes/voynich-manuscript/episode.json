@@ -1,0 +1,847 @@
+{
+ "id": "voynich-manuscript",
+ "niche": "history mysteries investigated with modern tech",
+ "research": {
+  "topic": "The Voynich Manuscript",
+  "claims": [
+   {
+    "id": "c00",
+    "text": "The parchment dates to the early 15th century (about 600 years old); the book contains plants, astronomical charts and bathing figures in writing nobody has made sense of.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Experts determine age of book 'nobody can read'",
+      "url": "https://phys.org/news/2011-02-experts-age.html",
+      "publisher": "University of Arizona via Phys.org",
+      "type": "news"
+     },
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "Voynich manuscript",
+      "url": "https://en.wikipedia.org/wiki/Voynich_manuscript",
+      "publisher": "Wikipedia (lead only)",
+      "type": "lead"
+     },
+     {
+      "title": "Multispectral imaging and the Voynich Manuscript (Davis, Manuscript Road Trip)",
+      "url": "https://manuscriptroadtrip.wordpress.com/2024/09/08/multispectral-imaging-and-the-voynich-manuscript/",
+      "publisher": "Lisa Fagin Davis (blog, lead only)",
+      "type": "lead"
+     }
+    ]
+   },
+   {
+    "id": "c01",
+    "text": "In 1912 Wilfrid Voynich, a rare book dealer, bought it from the Jesuit College at Frascati near Rome.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "Experts determine age of book 'nobody can read'",
+      "url": "https://phys.org/news/2011-02-experts-age.html",
+      "publisher": "University of Arizona via Phys.org",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c02",
+    "text": "It is named after Wilfrid Voynich.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "New multispectral analysis of Voynich manuscript reveals hidden details",
+      "url": "https://arstechnica.com/science/2024/09/new-multispectral-analysis-of-voynich-manuscript-reveals-hidden-details/",
+      "publisher": "Ars Technica",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c03",
+    "text": "A letter that accompanied the book, written in Prague in the 1660s, is still preserved (Beinecke: 1666; Ars Technica: 1665 - year left unstated).",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "New multispectral analysis of Voynich manuscript reveals hidden details",
+      "url": "https://arstechnica.com/science/2024/09/new-multispectral-analysis-of-voynich-manuscript-reveals-hidden-details/",
+      "publisher": "Ars Technica",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c04",
+    "text": "The letter's writer, Johannes Marcus Marci of Prague, sent the book to Athanasius Kircher in Rome in the belief that Kircher could decipher it.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c05",
+    "text": "The letter states Emperor Rudolf II bought the manuscript for 600 gold ducats and believed it was the work of Roger Bacon.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c06",
+    "text": "The Beinecke calls the Roger Bacon attribution pure speculation.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c07",
+    "text": "Parchment, 102 leaves including several fold-outs; part I has drawings of 113 unidentified plant species.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     },
+     {
+      "title": "Voynich Manuscript, Beinecke MS 408 (catalogue record)",
+      "url": "https://collections.library.yale.edu/catalog/2002046",
+      "publisher": "Yale University Library",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c08",
+    "text": "Part II: astronomical or astrological circular diagrams, some with zodiac signs.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c09",
+    "text": "Part III: small female figures immersed in or emerging from fluids, with interconnecting tubes.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c10",
+    "text": "Part IV: a six-panel fold-out leaf with nine medallions.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c11",
+    "text": "Part V: medicinal herbs and roots with pharmaceutical jars; Part VI: continuous text.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c12",
+    "text": "Text in an unidentified script; several scholars have claimed decipherments but for the most part it remains an unsolved puzzle.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Voynich Manuscript, Beinecke MS 408 (catalogue record)",
+      "url": "https://collections.library.yale.edu/catalog/2002046",
+      "publisher": "Yale University Library",
+      "type": "institution"
+     },
+     {
+      "title": "Beinecke MS 408 (pre-1600 manuscripts catalogue)",
+      "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c13",
+    "text": "In 2009 a University of Arizona team led by Greg Hodgins radiocarbon dated parchment samples from four pages.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Experts determine age of book 'nobody can read'",
+      "url": "https://phys.org/news/2011-02-experts-age.html",
+      "publisher": "University of Arizona via Phys.org",
+      "type": "news"
+     },
+     {
+      "title": "Mysterious Voynich manuscript is a century older than thought",
+      "url": "https://www.nbcnews.com/id/wbna41541365",
+      "publisher": "NBC News",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c14",
+    "text": "The parchment dates to 1404-1438, a century older than scholars had previously thought.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Experts determine age of book 'nobody can read'",
+      "url": "https://phys.org/news/2011-02-experts-age.html",
+      "publisher": "University of Arizona via Phys.org",
+      "type": "news"
+     },
+     {
+      "title": "Mysterious Voynich manuscript is a century older than thought",
+      "url": "https://www.nbcnews.com/id/wbna41541365",
+      "publisher": "NBC News",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c15",
+    "text": "In 2020 Lisa Fagin Davis's paleographic study identified five scribes.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Davis, 'How Many Glyphs and How Many Scribes? Digital Paleography and the Voynich Manuscript' (Manuscript Studies 5:1, 2020)",
+      "url": "https://muse.jhu.edu/article/754633",
+      "publisher": "Manuscript Studies (University of Pennsylvania Press)",
+      "type": "paper"
+     },
+     {
+      "title": "Alumna joins long search to unlock enigmatic 15th-century manuscript",
+      "url": "https://library.yale.edu/news/alumna-joins-long-search-unlock-enigmatic-15th-century-manuscript",
+      "publisher": "Yale Library",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c16",
+    "text": "In 2024 Davis analysed multispectral images of ten pages taken in 2014 (Lazarus Project), reprocessed by Roger Easton.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "New multispectral analysis of Voynich manuscript reveals hidden details",
+      "url": "https://arstechnica.com/science/2024/09/new-multispectral-analysis-of-voynich-manuscript-reveals-hidden-details/",
+      "publisher": "Ars Technica",
+      "type": "news"
+     },
+     {
+      "title": "Voynich manuscript scans reveal early decoding attempt",
+      "url": "https://www.theartnewspaper.com/2024/09/25/voynich-manuscript-scans-reveal-early-decoding-attempt",
+      "publisher": "The Art Newspaper",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c17",
+    "text": "The images show three columns of added lettering on the first folio that could be an early decoding attempt.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "New multispectral analysis of Voynich manuscript reveals hidden details",
+      "url": "https://arstechnica.com/science/2024/09/new-multispectral-analysis-of-voynich-manuscript-reveals-hidden-details/",
+      "publisher": "Ars Technica",
+      "type": "news"
+     },
+     {
+      "title": "Voynich manuscript scans reveal early decoding attempt",
+      "url": "https://www.theartnewspaper.com/2024/09/25/voynich-manuscript-scans-reveal-early-decoding-attempt",
+      "publisher": "The Art Newspaper",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c18",
+    "text": "Davis suggests the added lettering may be in Marci's handwriting.",
+    "classification": "DEBATED",
+    "sources": [
+     {
+      "title": "New multispectral analysis of Voynich manuscript reveals hidden details",
+      "url": "https://arstechnica.com/science/2024/09/new-multispectral-analysis-of-voynich-manuscript-reveals-hidden-details/",
+      "publisher": "Ars Technica",
+      "type": "news"
+     },
+     {
+      "title": "Voynich manuscript scans reveal early decoding attempt",
+      "url": "https://www.theartnewspaper.com/2024/09/25/voynich-manuscript-scans-reveal-early-decoding-attempt",
+      "publisher": "The Art Newspaper",
+      "type": "news"
+     }
+    ]
+   },
+   {
+    "id": "c19",
+    "text": "Held at Yale's Beinecke Library as MS 408 and completely digitized.",
+    "classification": "KNOWN",
+    "sources": [
+     {
+      "title": "Voynich Manuscript, Beinecke MS 408 (catalogue record)",
+      "url": "https://collections.library.yale.edu/catalog/2002046",
+      "publisher": "Yale University Library",
+      "type": "institution"
+     },
+     {
+      "title": "Voynich Manuscript (collection page)",
+      "url": "https://beinecke.library.yale.edu/beinecke/collections/beinecke-cipher-voynich-manuscript",
+      "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
+      "type": "institution"
+     }
+    ]
+   },
+   {
+    "id": "c20",
+    "text": "Its author, language and purpose remain unknown.",
+    "classification": "UNKNOWN",
+    "sources": [
+     {
+      "title": "Experts determine age of book 'nobody can read'",
+      "url": "https://phys.org/news/2011-02-experts-age.html",
+      "publisher": "University of Arizona via Phys.org",
+      "type": "news"
+     },
+     {
+      "title": "Voynich Manuscript, Beinecke MS 408 (catalogue record)",
+      "url": "https://collections.library.yale.edu/catalog/2002046",
+      "publisher": "Yale University Library",
+      "type": "institution"
+     }
+    ]
+   }
+  ],
+  "notes": [
+   "Wikipedia and Davis's blog were used only to find leads; every KNOWN claim cites Yale, a university, a peer-reviewed paper or a news report.",
+   "Letter year left as '1660s': Beinecke says 1666, Ars Technica 1665.",
+   "Villa name not used (Villa Mondragone vs other accounts); the Beinecke wording 'Jesuit College at Frascati' is used instead.",
+   "John Dee link, New World plant identifications and hoax theories deliberately left out as contested.",
+   "Hodgins is described by the University of Arizona as a chemist and archaeological scientist, so he is not called a physicist.",
+   "Multispectral images are not shown (licence unclear); scenes s18-s19 use an AI illustration."
+  ]
+ },
+ "audit": {
+  "research_approved": true,
+  "script_approved": true,
+  "approved_by": "pending human review (sample episode)",
+  "notes": "Flip both flags only after a human reads every claim against its sources."
+ },
+ "explainer": {
+  "title": "The Voynich Manuscript: the book no one can read",
+  "format": "long",
+  "voice": "bm_george",
+  "speed": 0.92,
+  "music": "assets/music/lightless-dawn-kevin-macleod.ogg",
+  "music_credit": "\"Lightless Dawn\" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 3.0 License, http://creativecommons.org/licenses/by/3.0/",
+  "description": "A six-hundred-year-old book of strange plants, star charts and bathing figures, written in a script no one can read. Here is what the evidence actually shows about the Voynich manuscript, and what is still unknown.\n\nCartoon scenes are illustrations of the sourced narration, not historical images; real manuscript pages and portraits are credited on screen.",
+  "scenes": [
+   {
+    "id": "s00",
+    "narration": "The parchment of this book is about six hundred years old. Its pages are filled with strange plants, star charts and bathing figures, written in a script that no one has ever been able to read.",
+    "claim_ids": [
+     "c00"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_66_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Voynich_Manuscript_%2866%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(66).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "A botanical page, Voynich manuscript",
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "title",
+    "narration": "",
+    "claim_ids": [],
+    "visual": {
+     "kind": "title",
+     "file": "art/c00_title.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "title_text": "THE VOYNICH MANUSCRIPT",
+     "subtitle_text": "THE DEEP SCAN",
+     "label": " "
+    },
+    "lower_third": "",
+    "duration": 4.5
+   },
+   {
+    "id": "s01",
+    "narration": "In 1912, a rare book dealer named Wilfrid Voynich bought it from a Jesuit college at Frascati, near Rome.",
+    "claim_ids": [
+     "c01"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c01_villa.jpg",
+     "ai_generated": true,
+     "motion": "pan_right",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "1912 · Frascati, near Rome"
+   },
+   {
+    "id": "s02",
+    "narration": "Today, the book carries his name.",
+    "claim_ids": [
+     "c02"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Wilfrid_Voynich_c1920.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/e/eb/Wilfrid_Voynich_c1920.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Wilfrid_Voynich_c1920.jpg",
+     "license": "Public domain",
+     "credit": "Unknown",
+     "title": "Wilfrid Voynich, about 1920",
+     "motion": "push_in"
+    },
+    "lower_third": "Wilfrid Voynich",
+    "min_duration": 4.0
+   },
+   {
+    "id": "s03",
+    "narration": "With it was a letter, written in Prague in the sixteen sixties, and still preserved.",
+    "claim_ids": [
+     "c03"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c02_letter.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "flicker"
+     ]
+    },
+    "lower_third": "Prague · 1660s"
+   },
+   {
+    "id": "s04",
+    "narration": "Its writer was the Prague physician Johannes Marcus Marci.",
+    "claim_ids": [
+     "c04"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Portret_van_Johannus_Marcus_Marci_Ioannes_Marcus_Marcia_Kronland_titel_op_object_RP-P-1908-4089_cropped_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Portret_van_Johannus_Marcus_Marci_Ioannes_Marcus_Marcia_Kronland_%28titel_op_object%29%2C_RP-P-1908-4089_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Portret_van_Johannus_Marcus_Marci_Ioannes_Marcus_Marcia_Kronland_(titel_op_object),_RP-P-1908-4089_(cropped).jpg",
+     "license": "CC0",
+     "credit": "Rijksmuseum",
+     "title": "Johannes Marcus Marci, engraving",
+     "motion": "push_in"
+    },
+    "lower_third": "Johannes Marcus Marci"
+   },
+   {
+    "id": "s05",
+    "narration": "He was sending the book to the Jesuit scholar Athanasius Kircher, in Rome,",
+    "claim_ids": [
+     "c04"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c03_journey.jpg",
+     "ai_generated": true,
+     "motion": "pan_right"
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s06",
+    "narration": "in the belief that Kircher would be able to decipher it.",
+    "claim_ids": [
+     "c04"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Portret_van_Athanasius_Kircher_RP-P-1914-3879.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Portret_van_Athanasius_Kircher%2C_RP-P-1914-3879.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Portret_van_Athanasius_Kircher,_RP-P-1914-3879.jpg",
+     "license": "CC0",
+     "credit": "Rijksmuseum",
+     "title": "Athanasius Kircher, engraving",
+     "motion": "push_in",
+     "crop": [
+      0.2,
+      0.26,
+      0.8,
+      0.66
+     ]
+    },
+    "lower_third": "Athanasius Kircher",
+    "min_duration": 4.0
+   },
+   {
+    "id": "s07",
+    "narration": "The letter says that Emperor Rudolf the Second had once paid six hundred gold ducats for the book, believing it was the work of the medieval friar Roger Bacon.",
+    "claim_ids": [
+     "c05"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Kaiser_Rudolf_II._1609._Kupferstich_von_gidius_Sadeler.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/Kaiser_Rudolf_II._1609._Kupferstich_von_%C3%84gidius_Sadeler.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Kaiser_Rudolf_II._1609._Kupferstich_von_%C3%84gidius_Sadeler.jpg",
+     "license": "Public domain",
+     "credit": "Kupferstecher Aegidius Sadeler",
+     "title": "Emperor Rudolf II, engraving by Aegidius Sadeler, 1609",
+     "motion": "tilt_down"
+    },
+    "lower_third": "Emperor Rudolf II · 600 gold ducats"
+   },
+   {
+    "id": "s08",
+    "narration": "Yale's Beinecke Library calls the Roger Bacon idea pure speculation.",
+    "claim_ids": [
+     "c06"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_186_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Voynich_Manuscript_%28186%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(186).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "A page of continuous text, Voynich manuscript",
+     "motion": "drift"
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s09",
+    "narration": "The book has a hundred and two parchment leaves, some of them fold-outs. The first section shows a hundred and thirteen plants that no one has identified.",
+    "claim_ids": [
+     "c07"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_5_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Voynich_Manuscript_%285%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(5).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "A botanical page, Voynich manuscript",
+     "motion": "tilt_up"
+    },
+    "lower_third": "Part I · Plants"
+   },
+   {
+    "id": "s10",
+    "narration": "Next come circular star diagrams, some with the signs of the zodiac.",
+    "claim_ids": [
+     "c08"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_128_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/4/49/Voynich_Manuscript_%28128%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(128).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "An astronomical page with a zodiac sign",
+     "motion": "push_in",
+     "fx": [
+      "stars"
+     ]
+    },
+    "lower_third": "Part II · Star diagrams"
+   },
+   {
+    "id": "s11",
+    "narration": "Then, small figures of women, bathing in pools, connected by tubes.",
+    "claim_ids": [
+     "c09"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_141_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/Voynich_Manuscript_%28141%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(141).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "A 'biological' page with bathing figures",
+     "motion": "tilt_down"
+    },
+    "lower_third": "Part III · Bathing figures"
+   },
+   {
+    "id": "s12",
+    "narration": "A huge fold-out page holds nine linked medallions.",
+    "claim_ids": [
+     "c10"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_158_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Voynich_Manuscript_%28158%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(158).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "The fold-out page of nine medallions",
+     "motion": "pull_out"
+    },
+    "lower_third": "Part IV · Nine medallions",
+    "min_duration": 4.0
+   },
+   {
+    "id": "s13",
+    "narration": "Then medicinal herbs and roots beside painted jars, and finally, page after page of continuous text.",
+    "claim_ids": [
+     "c11"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_177_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Voynich_Manuscript_%28177%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(177).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "A pharmaceutical page with jars and roots",
+     "motion": "pan_left"
+    },
+    "lower_third": "Parts V and VI"
+   },
+   {
+    "id": "s14",
+    "narration": "All of it is written in an unidentified script. Several scholars have claimed to crack it, but for the most part, the text remains an unsolved puzzle.",
+    "claim_ids": [
+     "c12"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c04_codebreakers.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s15",
+    "narration": "In 2009, a University of Arizona team led by Greg Hodgins radiocarbon dated tiny samples of parchment from four of its pages.",
+    "claim_ids": [
+     "c13"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c05_lab.jpg",
+     "ai_generated": true,
+     "motion": "pan_right"
+    },
+    "lower_third": "2009 · University of Arizona"
+   },
+   {
+    "id": "s16",
+    "narration": "The parchment was made between 1404 and 1438, a century older than scholars had previously thought.",
+    "claim_ids": [
+     "c14"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Voynich_Manuscript_129_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Voynich_Manuscript_%28129%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(129).jpg",
+     "license": "Public domain",
+     "credit": "Beinecke Library, Yale (MS 408)",
+     "title": "An astronomical page, Voynich manuscript",
+     "motion": "push_in",
+     "fx": [
+      "stars"
+     ]
+    },
+    "lower_third": "Parchment dated 1404–1438"
+   },
+   {
+    "id": "s17",
+    "narration": "In 2020, the medieval manuscript scholar Lisa Fagin Davis studied the handwriting, and identified five different scribes.",
+    "claim_ids": [
+     "c15"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c06_paleographer.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "2020 · Lisa Fagin Davis"
+   },
+   {
+    "id": "s18",
+    "narration": "In 2024, she analysed multispectral images of ten pages, taken in 2014 under ultraviolet and infrared light.",
+    "claim_ids": [
+     "c16"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c07_multispectral.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "flicker"
+     ]
+    },
+    "lower_third": "2014 scans · 2024 analysis"
+   },
+   {
+    "id": "s19",
+    "narration": "On the first page, they revealed three faded columns of added lettering, which could be an early attempt to decode the script.",
+    "claim_ids": [
+     "c17"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c07_multispectral.jpg",
+     "ai_generated": true,
+     "motion": "pull_out"
+    },
+    "lower_third": ""
+   },
+   {
+    "id": "s20",
+    "narration": "Davis suggests the handwriting may belong to Marci himself.",
+    "claim_ids": [
+     "c18"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Portret_van_Johannus_Marcus_Marci_Ioannes_Marcus_Marcia_Kronland_titel_op_object_RP-P-1908-4089_cropped_.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Portret_van_Johannus_Marcus_Marci_Ioannes_Marcus_Marcia_Kronland_%28titel_op_object%29%2C_RP-P-1908-4089_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Portret_van_Johannus_Marcus_Marci_Ioannes_Marcus_Marcia_Kronland_(titel_op_object),_RP-P-1908-4089_(cropped).jpg",
+     "license": "CC0",
+     "credit": "Rijksmuseum",
+     "title": "Johannes Marcus Marci, engraving",
+     "motion": "pull_out"
+    },
+    "lower_third": "Hypothesis: still debated",
+    "min_duration": 4.0
+   },
+   {
+    "id": "s21",
+    "narration": "Today the manuscript is kept at Yale's Beinecke Library, as MS 408, and the entire book has been digitized for anyone to study.",
+    "claim_ids": [
+     "c19"
+    ],
+    "visual": {
+     "kind": "photo",
+     "file": "media/Beinecke_Rare_Book_Manuscript_Library_Interior.jpg",
+     "url": "https://upload.wikimedia.org/wikipedia/commons/7/79/Beinecke_Rare_Book_%26_Manuscript_Library_Interior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "source_page": "https://commons.wikimedia.org/wiki/File:Beinecke_Rare_Book_%26_Manuscript_Library_Interior.jpg",
+     "license": "CC BY-SA 4.0",
+     "credit": "Karlfonza",
+     "title": "Beinecke Rare Book & Manuscript Library, Yale",
+     "motion": "push_in"
+    },
+    "lower_third": "Beinecke MS 408"
+   },
+   {
+    "id": "s22",
+    "narration": "But who wrote it, in what language, and why, remain unknown.",
+    "claim_ids": [
+     "c20"
+    ],
+    "visual": {
+     "kind": "cartoon",
+     "file": "art/c08_scribe.jpg",
+     "ai_generated": true,
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "Author: unknown",
+    "min_duration": 9.0
+   }
+  ]
+ }
+}

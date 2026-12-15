@@ -1,5 +1,6 @@
 """Fact/rights gate for the explainer renderer (src/explainer.py)."""
 import os
+import shutil
 import sys
 import unittest
 
@@ -107,6 +108,33 @@ class ExplainerGateTests(unittest.TestCase):
                  for i, w in enumerate("In 1900, divers found a wreck.".split())]
         phrases = explainer._wrap_words(words, 40)
         assert [" ".join(w["text"] for w in p) for p in phrases] == ["In 1900,", "divers found a wreck."]
+
+    def test_voynich_episode_passes_gate(self):
+        path = os.path.join(ROOT, "episodes", "voynich-manuscript")
+        ep, _ = explainer.load_package(path)
+        assert explainer.gate(ep) == []
+        text = explainer.sources_markdown(ep)
+        assert "yale.edu" in text and "wikipedia.org" not in text
+        assert ep["explainer"].get("music_credit")
+
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+    def test_music_bed_is_audible_in_gaps(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            voice = os.path.join(d, "v.wav")
+            # 3 s of "speech" (tone), then 21 s of pause where only the bed plays
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                            "sine=f=220:d=3", "-ar", "48000", voice], check=True)
+            music = os.path.join(ROOT, "assets", "music", "lightless-dawn-kevin-macleod.ogg")
+            out = os.path.join(d, "mix.m4a")
+            explainer.build_audio([voice], [24.0], music, out, d)
+            res = subprocess.run(["ffmpeg", "-hide_banner", "-ss", "12", "-t", "6", "-i", out,
+                                  "-af", "volumedetect", "-f", "null", "-"],
+                                 capture_output=True, text=True)
+            mean = float(res.stderr.split("mean_volume:")[1].split()[0])
+            assert mean > -35, f"music bed too quiet in gaps: {mean} dB"
 
 
 if __name__ == "__main__":

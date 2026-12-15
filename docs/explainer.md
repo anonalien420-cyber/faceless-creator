@@ -50,7 +50,8 @@ a credit line.
   "audit": {"research_approved": true, "script_approved": true},
   "explainer": {
     "title": "...", "voice": "bm_george", "speed": 0.92,
-    "music": "assets/music/deep-scan-bed.ogg", "cutouts": {"gear": "art/gear_cutout.png"},
+    "music": "assets/music/lightless-dawn-kevin-macleod.ogg",
+    "music_credit": "\"Lightless Dawn\" Kevin MacLeod (incompetech.com), CC BY 3.0", "cutouts": {"gear": "art/gear_cutout.png"},
     "scenes": [
       {"id": "s11", "narration": "...", "claim_ids": ["c11"], "lower_third": "Saros dial",
        "visual": {"kind": "cartoon", "file": "art/c06_eclipse.jpg", "ai_generated": true,
@@ -67,8 +68,24 @@ a credit line.
 - `motion`: `push_in`, `pull_out`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `drift`, `still`.
 - `fx`: `dust`, `bubbles`, `light_rays`, `stars`, `flicker`. `gear_overlay` adds the rotating gear cut-out.
 - Photos whose shape doesn't fit the frame are shown matted on a blurred copy of themselves, not stretched or cropped.
+- `crop`: optional `[x0, y0, x1, y1]` (fractions of the image) to frame part of a source, e.g. the portrait inside an engraving's margins. The `url` still points at the full original.
 - Real media is downloaded from `url` at render time and cached in `data/explainer_cache/`.
   Do not commit large video files. Cartoon art is committed in `art/`.
+
+## Music
+
+`explainer.music` is any audio file; it loops to the video length. The renderer
+measures it and levels it to `music_lufs` (default -24 LUFS) against narration at
+-16 LUFS, ducks it a few dB under speech (sidechain, ratio 4), then masters the
+whole mix to -14 LUFS with a linear two-pass loudnorm so the balance survives.
+In practice the bed sits about 8-12 dB under the voice and comes up in pauses
+and on the title card. Raise `music_lufs` (e.g. -21) for more music, lower it
+for less.
+
+Set `explainer.music_credit` whenever the track needs attribution; it is
+written to `description.md`. The bundled track is "Lightless Dawn" by Kevin
+MacLeod (CC BY 3.0, see `assets/music/LICENSE`). The old `deep-scan-bed.ogg`
+is a near-silent drone (about -40 dB) and is no longer used by any episode.
 
 ## Making the cartoon art
 

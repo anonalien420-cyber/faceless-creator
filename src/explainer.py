@@ -354,6 +354,10 @@ class SceneRenderer:
         self.backdrop = None
         if self.kind in {"cartoon", "photo", "title"} and asset_path:
             img = _load_rgb(asset_path)
+            crop = self.visual.get("crop")  # optional [x0, y0, x1, y1] as 0..1 fractions
+            if crop:
+                cw, ch = img.size
+                img = img.crop((int(crop[0] * cw), int(crop[1] * ch), int(crop[2] * cw), int(crop[3] * ch)))
             sw, sh = img.size
             # Keep sources around 1.25x of the frame for crisp bicubic sampling.
             target = max(width / sw, height / sh) * 1.25
@@ -700,8 +704,38 @@ def render_scene_segment(job):
 # Audio
 # --------------------------------------------------------------------------
 
-def build_audio(scene_audio, durations, music, out, workdir):
-    """Place narration at scene offsets, add ducked music bed, master to -14 LUFS."""
+MUSIC_LUFS = -24.0     # music bed level before ducking (gaps between lines)
+DUCK_RATIO = 4         # how hard the bed dips under narration
+MASTER_LUFS = -14.0    # YouTube loudness target
+
+
+def _measure_loudness(path, prefilter=""):
+    """Return integrated loudness stats (loudnorm JSON) for an audio file."""
+    af = (prefilter + "," if prefilter else "") + "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json"
+    res = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", af, "-f", "null", "-"],
+                         capture_output=True, text=True, check=True)
+    blob = res.stderr[res.stderr.rindex("{"):res.stderr.rindex("}") + 1]
+    return json.loads(blob)
+
+
+def _master(src, out, target=MASTER_LUFS):
+    """Two-pass linear loudness master so the music/voice balance is preserved."""
+    m = _measure_loudness(src)
+    af = (f"loudnorm=I={target}:TP=-1.5:LRA=20:linear=true:measured_I={m['input_i']}:"
+          f"measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:"
+          f"measured_thresh={m['input_thresh']}:offset={m['target_offset']}")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-af", af, "-ar", "48000",
+                    "-c:a", "aac", "-b:a", "192k", out], check=True)
+    return out
+
+
+def build_audio(scene_audio, durations, music, out, workdir, music_lufs=MUSIC_LUFS, duck_ratio=DUCK_RATIO):
+    """Place narration at scene offsets, add an audible ducked music bed, master to -14 LUFS.
+
+    The bed is first levelled to ``music_lufs`` (measured, not guessed), so any track
+    sits at the same place in the mix. Under narration a sidechain compressor dips it
+    a further few dB; in pauses and on the title card it comes back up.
+    """
     total = sum(durations)
     inputs, filters, labels = [], [], []
     offset = 0.0
@@ -722,19 +756,24 @@ def build_audio(scene_audio, durations, music, out, workdir):
     else:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
                         "anullsrc=r=48000:cl=stereo", "-t", f"{total:.3f}", narr], check=True)
+    premaster = os.path.join(workdir, "premaster.wav")
     if music and os.path.exists(music):
-        fc = (f"[1:a]aresample=48000,aloop=loop=-1:size=2e9,atrim=0:{total:.3f},volume=0.55,"
-              f"afade=t=in:d=2,afade=t=out:st={max(0, total - 3):.3f}:d=3[m];"
-              f"[0:a]asplit=2[v][sc];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[md];"
-              f"[v][md]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]")
+        # Level the narration to -16 LUFS so the music offset is predictable.
+        voice_gain = 0.0
+        if labels:
+            voice_gain = -16.0 - float(_measure_loudness(narr)["input_i"])
+        music_gain = music_lufs - float(_measure_loudness(music)["input_i"])
+        fc = (f"[0:a]volume={voice_gain:.2f}dB,asplit=2[v][sc];"
+              f"[1:a]aresample=48000,aformat=channel_layouts=stereo,aloop=loop=-1:size=2e9,"
+              f"atrim=0:{total:.3f},volume={music_gain:.2f}dB,"
+              f"afade=t=in:d=2,afade=t=out:st={max(0, total - 4):.3f}:d=4[m];"
+              f"[m][sc]sidechaincompress=threshold=0.02:ratio={duck_ratio}:attack=60:release=700:makeup=1[md];"
+              f"[v][md]amix=inputs=2:normalize=0[out]")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-i", music,
-                        "-filter_complex", fc, "-map", "[out]", "-ar", "48000", "-c:a", "aac",
-                        "-b:a", "192k", out], check=True)
+                        "-filter_complex", fc, "-map", "[out]", "-ar", "48000", premaster], check=True)
     else:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", narr, "-af",
-                        "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac",
-                        "-b:a", "192k", out], check=True)
-    return out
+        shutil.copyfile(narr, premaster)
+    return _master(premaster, out)
 
 
 # --------------------------------------------------------------------------
@@ -852,7 +891,8 @@ def render(path, out_dir=None, scenes_spec=None, voice=None, speed=None, engine=
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing,
                     "-c", "copy", silent], check=True)
     music = exp.get("music") and os.path.join(ROOT, exp["music"])
-    mix = build_audio(audio, durations, music, os.path.join(work, "mix.m4a"), work)
+    mix = build_audio(audio, durations, music, os.path.join(work, "mix.m4a"), work,
+                      music_lufs=float(exp.get("music_lufs", MUSIC_LUFS)))
     slug = re.sub(r"[^a-z0-9]+", "-", (exp.get("title") or episode.get("id", "video")).lower()).strip("-")[:70]
     final = os.path.join(out_dir, f"{slug}{'-short' if fmt == 'short' else ''}.mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-i", mix, "-c:v", "copy",
@@ -860,6 +900,8 @@ def render(path, out_dir=None, scenes_spec=None, voice=None, speed=None, engine=
     write_srt(words, durations, final[:-4] + ".srt")
     with open(os.path.join(out_dir, "description.md"), "w", encoding="utf-8") as fh:
         fh.write((exp.get("description") or "").strip() + "\n\n" + sources_markdown(episode) + "\n")
+        if exp.get("music_credit"):
+            fh.write("\nMusic:\n- " + exp["music_credit"].strip() + "\n")
     report = {"video": final, "duration": round(sum(durations), 2), "format": fmt,
               "voice": f"{engine}:{voice}@{speed}", "scenes": [
                   {"id": s["id"], "kind": (s.get("visual") or {}).get("kind"),
