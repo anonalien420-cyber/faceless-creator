@@ -136,6 +136,47 @@ class ExplainerGateTests(unittest.TestCase):
             mean = float(res.stderr.split("mean_volume:")[1].split()[0])
             assert mean > -35, f"music bed too quiet in gaps: {mean} dB"
 
+    def test_host_aside_needs_no_claims_but_must_be_fact_free(self):
+        ep = _episode()
+        ep["explainer"]["host"] = {"pack": "assets/host/archie"}
+        ep["explainer"]["scenes"].append({"id": "hi", "aside": True, "narration": "I'm Archie. Let's dig in.",
+                                          "claim_ids": [], "visual": {"kind": "host"}})
+        assert explainer.gate(ep) == []
+        ep["explainer"]["scenes"][-1]["narration"] = "In 1912 it was sold."
+        assert any("aside" in p for p in explainer.gate(ep))
+
+
+    def test_host_scene_requires_host_pack(self):
+        ep = _episode()
+        ep["explainer"]["scenes"].append({"id": "hi", "aside": True, "narration": "Hello there.",
+                                          "claim_ids": [], "visual": {"kind": "host"}})
+        assert any("explainer.host" in p for p in explainer.gate(ep))
+
+
+    def test_mouth_never_gapes_and_closes_in_silence(self):
+        import numpy as np
+        env = np.concatenate([np.zeros(10), np.ones(60), np.zeros(10)]).astype("float32")
+        words = [{"text": "talking", "start": 0.0, "end": 99.0}]
+        shapes = explainer.mouth_track(env, words, 30, 0.0)
+        assert shapes[:5] == ["closed"] * 5 and shapes[-3:] == ["closed"] * 3
+        run, longest = 0, 0
+        for a, b in zip(shapes, shapes[1:], strict=False):
+            run = run + 1 if a == b and a != "closed" else 0
+            longest = max(longest, run)
+        assert longest <= 8
+
+
+    def test_host_pack_composites_every_pose_and_mouth(self):
+        host = explainer.Host(os.path.join(ROOT, "assets", "host", "archie"))
+        for pose in host.meta["poses"]:
+            for mouth in ("closed", "mid", "wide", "oo"):
+                assert host.sprite(pose, mouth, blink=mouth == "mid").size == tuple(host.meta["size"])
+        from PIL import Image
+        frame = Image.new("RGBA", (640, 360), (0, 0, 0, 255))
+        host.draw(frame, "corner", "point", "wide", False, 0.5, 0.8, 1.0)
+        host.draw(frame, "full", "open", "mid", True, 0.5, 0.2, 0.5)
+        assert frame.getbbox() is not None
+
 
 if __name__ == "__main__":
     unittest.main()

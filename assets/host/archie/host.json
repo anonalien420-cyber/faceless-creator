@@ -1,0 +1,32 @@
+{
+ "name": "Archie",
+ "size": [
+  768,
+  1152
+ ],
+ "poses": [
+  "neutral",
+  "point",
+  "think",
+  "open"
+ ],
+ "patches": {
+  "mouth_mid": [
+   308,
+   244
+  ],
+  "mouth_wide": [
+   308,
+   244
+  ],
+  "mouth_oo": [
+   308,
+   244
+  ],
+  "blink": [
+   266,
+   161
+  ]
+ },
+ "notes": "Original AI-assisted character for The Deep Scan. Patches are pasted at the given offsets on any pose; all poses share the same head position."
+}
