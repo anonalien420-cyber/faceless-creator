@@ -64,13 +64,41 @@ a credit line.
 }
 ```
 
-- `kind`: `cartoon`, `photo`, `footage`, or `title`.
+- `kind`: `cartoon`, `photo`, `footage`, `title`, or `host` (full-screen host in the studio).
 - `motion`: `push_in`, `pull_out`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `drift`, `still`.
 - `fx`: `dust`, `bubbles`, `light_rays`, `stars`, `flicker`. `gear_overlay` adds the rotating gear cut-out.
 - Photos whose shape doesn't fit the frame are shown matted on a blurred copy of themselves, not stretched or cropped.
 - `crop`: optional `[x0, y0, x1, y1]` (fractions of the image) to frame part of a source, e.g. the portrait inside an engraving's margins. The `url` still points at the full original.
 - Real media is downloaded from `url` at render time and cached in `data/explainer_cache/`.
   Do not commit large video files. Cartoon art is committed in `art/`.
+
+## On-screen host (Archie)
+
+Set `explainer.host` to put a 2D cartoon narrator on screen who tells the story:
+
+```json
+"host": {"pack": "assets/host/archie", "default_mode": "corner"}
+```
+
+- Every scene shows Archie in the bottom-right corner (`corner`). Photos shift
+  left and shrink so he never covers the evidence, captions move left, and the
+  credit line moves to the top-right.
+- `visual.kind: "host"` makes a full-screen scene of Archie in his study
+  (`assets/host/archie/studio.jpg`). Title cards never show him.
+- Per scene, `"host": {"pose": "neutral" | "point" | "think" | "open"}`
+  picks his gesture. `point` aims at the picture on the left. Add `"mode": "off"` to hide him.
+- His lip-sync follows the scene's narration audio: the mouth opens and closes
+  per syllable (closed, mid, wide, or a rounded "oo" on o/u/w words). He also
+  blinks every few seconds, bobs gently while idle and pops in when his pose changes.
+- Shorts (9:16) skip the corner host. Full-screen host scenes still render.
+- Host lines that state no facts ("I'm Archie, let's dig in") can set
+  `"aside": true` and skip `claim_ids`. The gate only allows asides of up to 20
+  words with no numbers. Anything factual must cite a claim.
+
+The pack is plain files, so it can be redrawn or swapped:
+`pose_<name>.png` (768x1152 RGBA, same head position in every pose),
+`mouth_mid/wide/oo.png` and `blink.png` patches with offsets in `host.json`.
+Archie is an original AI-assisted character, not based on a real person.
 
 ## Music
 

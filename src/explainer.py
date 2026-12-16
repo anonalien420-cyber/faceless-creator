@@ -48,6 +48,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_DIR = os.path.join(ROOT, "assets", "fonts")
 FPS = 30
 XFADE = 0.45          # seconds of cross-dissolve into each scene
+ASIDE_MAX_WORDS = 20  # host asides may skip claim_ids but must stay short and fact-free
 LEAD_IN = 0.30        # silence before narration starts in a scene
 TAIL = 0.55           # breath after narration ends
 USER_AGENT = "DeepScanExplainer/1.0 (https://github.com/anonalien420-cyber/faceless-creator)"
@@ -114,7 +115,13 @@ def gate(episode):
         narration = (scene.get("narration") or "").strip()
         ids = scene.get("claim_ids") or []
         if narration and not ids:
-            problems.append(f"{label}: narration has no claim_ids")
+            if scene.get("aside"):
+                # Host asides ("I'm Archie, let's dig in") carry no facts: short and no numbers.
+                if len(narration.split()) > ASIDE_MAX_WORDS or re.search(r"\d", narration):
+                    problems.append(f"{label}: aside must be <= {ASIDE_MAX_WORDS} words with no numbers "
+                                    "(put facts in a sourced scene)")
+            else:
+                problems.append(f"{label}: narration has no claim_ids")
         for cid in ids:
             if cid not in claims:
                 problems.append(f"{label}: cites unknown claim {cid}")
@@ -124,8 +131,12 @@ def gate(episode):
                                 f"{cid} without hedging language")
         visual = scene.get("visual") or {}
         kind = visual.get("kind")
-        if kind not in {"cartoon", "photo", "footage", "title"}:
-            problems.append(f"{label}: visual.kind {kind!r} is not cartoon/photo/footage/title")
+        if kind not in {"cartoon", "photo", "footage", "title", "host"}:
+            problems.append(f"{label}: visual.kind {kind!r} is not cartoon/photo/footage/title/host")
+            continue
+        if kind == "host":
+            if not (episode.get("explainer") or {}).get("host"):
+                problems.append(f"{label}: host scene but explainer.host is not set")
             continue
         if kind in {"cartoon", "title"}:
             if not visual.get("ai_generated", False) and not visual.get("original_art", False):
@@ -352,7 +363,7 @@ class SceneRenderer:
         self.asset_path = asset_path
         self.src = None
         self.backdrop = None
-        if self.kind in {"cartoon", "photo", "title"} and asset_path:
+        if self.kind in {"cartoon", "photo", "title", "host"} and asset_path:
             img = _load_rgb(asset_path)
             crop = self.visual.get("crop")  # optional [x0, y0, x1, y1] as 0..1 fractions
             if crop:
@@ -402,6 +413,16 @@ class SceneRenderer:
             pic = self.src.resize((box_w, box_h), Image.BICUBIC)
             x = (self.w - box_w) // 2
             y = (self.h - box_h) // 2
+            if self.visual.get("_host_corner"):
+                # leave the right side to the host and the bottom to the captions
+                box_h = int(self.h * 0.72 * (0.97 + 0.05 * p))
+                box_w = int(box_h * sw / sh)
+                if box_w > self.w * 0.60:
+                    box_w = int(self.w * 0.60)
+                    box_h = int(box_w * sh / sw)
+                pic = self.src.resize((box_w, box_h), Image.BICUBIC)
+                x = int(self.w * 0.45) - box_w // 2
+                y = int(self.h * 0.42) - box_h // 2
             shadow = Image.new("L", (box_w + 60, box_h + 60), 0)
             ImageDraw.Draw(shadow).rectangle((30, 30, box_w + 30, box_h + 30), fill=170)
             shadow = shadow.filter(ImageFilter.GaussianBlur(18))
@@ -533,6 +554,165 @@ def _wrap_words(words, max_chars):
     return phrases
 
 
+
+# --------------------------------------------------------------------------
+# Cartoon host (on-screen narrator)
+# --------------------------------------------------------------------------
+
+def _speech_envelope(wav_path, fps, lead_in, total_frames):
+    """Per-frame 0..1 loudness of the scene narration (for lip-sync)."""
+    import wave
+    env = np.zeros(total_frames, dtype=np.float32)
+    if not wav_path or not os.path.exists(wav_path):
+        return env
+    with wave.open(wav_path, "rb") as fh:
+        rate, ch, width = fh.getframerate(), fh.getnchannels(), fh.getsampwidth()
+        raw = fh.readframes(fh.getnframes())
+    dtype = {2: np.int16, 4: np.int32}.get(width, np.int16)
+    data = np.frombuffer(raw, dtype=dtype).astype(np.float32)
+    if ch > 1:
+        data = data.reshape(-1, ch).mean(axis=1)
+    data /= float(np.iinfo(dtype).max)
+    hop = rate / fps
+    for n in range(total_frames):
+        a = int((n / fps - lead_in) * rate)
+        b = int(a + hop)
+        if b <= 0 or a >= len(data):
+            continue
+        seg = data[max(0, a):min(len(data), b)]
+        if len(seg):
+            env[n] = float(np.sqrt(np.mean(seg * seg)))
+    peak = float(np.percentile(env[env > 0], 95)) if np.any(env > 0) else 1.0
+    env = np.clip(env / max(peak, 1e-4), 0, 1)
+    # light smoothing so the mouth doesn't flicker frame to frame
+    return np.convolve(env, np.array([0.25, 0.5, 0.25], dtype=np.float32), mode="same")
+
+
+def _composite_clipped(frame, src, x, y):
+    """alpha_composite that tolerates sprites hanging off any edge of the frame."""
+    fw, fh = frame.size
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(fw, x + src.size[0]), min(fh, y + src.size[1])
+    if x1 <= x0 or y1 <= y0:
+        return
+    frame.alpha_composite(src.crop((x0 - x, y0 - y, x1 - x, y1 - y)), (x0, y0))
+
+
+def _host_mode(scene, host_cfg, width, height):
+    if not host_cfg:
+        return "off"
+    kind = (scene.get("visual") or {}).get("kind")
+    if kind == "host":
+        return "full"
+    mode = (scene.get("host") or {}).get("mode", host_cfg.get("default_mode", "corner"))
+    if kind == "title" or (width < height and mode == "corner"):
+        return "off"
+    return mode
+
+
+_ROUND_VOWEL = re.compile(r"^[^aeiouy]*(o|u|w|oo|ou)", re.I)
+
+
+def mouth_track(env, words, fps, lead_in):
+    """Map loudness (+ the current word) to mouth shapes, opening and closing per syllable.
+
+    Speech energy pulses at roughly syllable rate; the mouth closes in the dips between
+    pulses, opens wide only on strong local peaks, and holds each shape >= 2 frames.
+    """
+    n_frames = len(env)
+    shapes, last, hold = [], "closed", 0
+    for n in range(n_frames):
+        level = float(env[n])
+        t = n / fps - lead_in
+        word = next((w["text"] for w in words if w["start"] - 0.03 <= t <= w["end"]), "")
+        local = env[max(0, n - 3):min(n_frames, n + 4)]
+        peak = float(local.max()) if len(local) else 0.0
+        if level < 0.14 or not word:
+            want = "closed"
+        elif level < 0.62 * peak:
+            want = "closed" if level < 0.35 else "mid"      # dip between syllables
+        elif level > 0.72 and level >= 0.92 * peak:
+            want = "wide"                                    # stressed syllable
+        else:
+            want = "oo" if _ROUND_VOWEL.search(word) else "mid"
+        if want != last and hold < 2:
+            want = last
+        hold = hold + 1 if want == last else 0
+        if hold > 7 and want != "closed":                    # never gape: blink the jaw shut
+            want, hold = ("mid" if want == "wide" else "closed"), 0
+        last = want
+        shapes.append(want)
+    return shapes
+
+
+class Host:
+    """A 2D cartoon presenter: pose images + mouth/blink patches pasted on top."""
+
+    def __init__(self, pack_dir):
+        with open(os.path.join(pack_dir, "host.json")) as fh:
+            meta = json.load(fh)
+        self.meta = meta
+        self.poses = {p: Image.open(os.path.join(pack_dir, f"pose_{p}.png")).convert("RGBA")
+                      for p in meta["poses"]}
+        self.patches = {k: (Image.open(os.path.join(pack_dir, f"{k}.png")).convert("RGBA"), tuple(v))
+                        for k, v in meta["patches"].items()}
+        studio = os.path.join(pack_dir, "studio.jpg")
+        self.studio = studio if os.path.exists(studio) else None
+        self._cache = {}
+
+    def sprite(self, pose, mouth, blink):
+        key = (pose, mouth, blink)
+        if key not in self._cache:
+            img = self.poses.get(pose, self.poses["neutral"]).copy()
+            if mouth != "closed":
+                patch, off = self.patches[f"mouth_{mouth}"]
+                img.alpha_composite(patch, off)
+            if blink:
+                patch, off = self.patches["blink"]
+                img.alpha_composite(patch, off)
+            if len(self._cache) > 40:
+                self._cache.clear()
+            self._cache[key] = img
+        return self._cache[key]
+
+    @staticmethod
+    def blink_frames(seed, total, fps):
+        rng = random.Random(seed)
+        out, t = set(), rng.uniform(0.8, 2.5)
+        while t * fps < total:
+            start = int(t * fps)
+            out.update(range(start, start + max(2, int(0.12 * fps))))
+            t += rng.uniform(2.4, 5.0)
+        return out
+
+    def draw(self, frame, mode, pose, mouth, blink, t, level, pop):
+        """Composite the host onto an RGBA frame. mode: 'corner' or 'full'."""
+        w, h = frame.size
+        sw, sh = self.poses["neutral"].size
+        if mode == "full":
+            height = h * 1.02
+            cx, top = w * 0.66, h * 0.05
+        else:
+            height = h * 0.88
+            cx, top = w * 0.855, h * 0.30
+        scale = height / sh * (0.97 + 0.03 * pop)
+        bob = math.sin(t * 2 * math.pi * 0.33) * h * 0.004 + level * h * 0.006
+        tilt = math.sin(t * 2 * math.pi * 0.21) * 1.1 + (level - 0.3) * 0.8
+        spr = self.sprite(pose, mouth, blink)
+        size = (max(1, int(sw * scale)), max(1, int(sh * scale)))
+        spr = spr.resize(size, Image.BICUBIC).rotate(tilt, resample=Image.BICUBIC, expand=False,
+                                                    center=(size[0] / 2, size[1]))
+        x = int(cx - size[0] / 2)
+        y = int(top + bob + (1 - pop) * h * 0.04)
+        # soft dark glow so he reads against busy pictures
+        alpha = spr.split()[-1].resize((max(1, size[0] // 4), max(1, size[1] // 4)))
+        glow = alpha.filter(ImageFilter.GaussianBlur(6)).resize(size, Image.BILINEAR)
+        shade = Image.new("RGBA", size, INK + (0,))
+        shade.putalpha(glow.point(lambda v: int(v * 0.55)))
+        _composite_clipped(frame, shade, x + 10, y + 6)
+        _composite_clipped(frame, spr, x, y)
+        return frame
+
 class Overlay:
     def __init__(self, width, height):
         self.w, self.h = width, height
@@ -543,6 +723,7 @@ class Overlay:
         self.credit_font = _font("Montserrat-SemiBold.ttf", int(0.0125 * max(width, height)))
         self.max_chars = 34 if not short else 24
         self.cap_y = int(height * (0.86 if not short else 0.70))
+        self.cap_cx = None  # caption centre x; moved left when the host stands in the corner
 
     def chip(self, draw, text, t):
         if not text or not text.strip():
@@ -570,12 +751,12 @@ class Overlay:
                        fill=(14, 22, 30, int(205 * k)))
         draw.text((x + 28, y + 9), text, font=self.lt_font, fill=CREAM + (int(255 * k),))
 
-    def credit(self, draw, text):
+    def credit(self, draw, text, top=False):
         if not text:
             return
         tw = draw.textlength(text, font=self.credit_font)
         x = self.w - tw - int(self.w * 0.03)
-        y = int(self.h * 0.952)
+        y = int(self.h * (0.045 if top else 0.952))
         pad = 8
         draw.rounded_rectangle((x - pad, y - pad * 0.6, x + tw + pad, y + self.credit_font.size + pad * 0.8),
                                radius=6, fill=(10, 16, 22, 150))
@@ -594,7 +775,7 @@ class Overlay:
         text_words = [w["text"] for w in current]
         widths = [draw.textlength(w + " ", font=self.cap_font) for w in text_words]
         total = sum(widths)
-        x = (self.w - total) / 2
+        x = (self.cap_cx or self.w / 2) - total / 2
         y = self.cap_y
         pad = 16
         space = draw.textlength(" ", font=self.cap_font)
@@ -625,7 +806,7 @@ def _scene_label(scene):
         return "PHOTO"
     if kind == "footage":
         return "FOOTAGE"
-    return ""
+    return ""  # title and host scenes carry no chip
 
 
 def _credit_line(scene):
@@ -637,10 +818,29 @@ def _credit_line(scene):
 
 def render_scene_segment(job):
     """Render one scene (with cross-dissolve from the previous scene) to a video file."""
-    (scene, asset, prev, width, height, duration, words, out, cutout_paths) = job
+    (scene, asset, prev, width, height, duration, words, out, cutout_paths, host_cfg, wav) = job
+    host, host_mode, pose, mouths, blinks, env, pop_in = None, "off", "neutral", [], set(), None, False
+    total = int(round(duration * FPS))
+    if host_cfg:
+        hs = scene.get("host") or {}
+        kind = (scene.get("visual") or {}).get("kind")
+        host_mode = _host_mode(scene, host_cfg, width, height)
+        if host_mode != "off":
+            host = Host(host_cfg["pack"])
+            pose = hs.get("pose", "neutral")
+            env = _speech_envelope(wav, FPS, LEAD_IN, total)
+            mouths = mouth_track(env, words, FPS, LEAD_IN)
+            blinks = Host.blink_frames(scene.get("id", "x"), total, FPS)
+            prev_hs = (prev[0].get("host") or {}) if prev else {}
+            pop_in = prev is None or prev_hs.get("pose", "neutral") != pose or \
+                (prev[0].get("visual") or {}).get("kind") in {"title", "host"} or kind == "host"
+            if host_mode == "corner":
+                scene = dict(scene, visual=dict(scene.get("visual") or {}, _host_corner=True))
     cutouts = {k: Image.open(v).convert("RGBA") for k, v in cutout_paths.items() if v}
     frame_fx = Frame(width, height, seed=hash(scene.get("id")) & 0xFFFF)
     overlay = Overlay(width, height)
+    if host_mode != "off":
+        overlay.cap_cx = width * (0.38 if host_mode == "corner" else 0.34)
     phrases = _wrap_words([dict(w, start=w["start"] + LEAD_IN, end=w["end"] + LEAD_IN)
                            for w in words], overlay.max_chars)
     renderer = SceneRenderer(scene, asset, width, height, duration, cutouts)
@@ -660,6 +860,8 @@ def render_scene_segment(job):
             prev_frame = pr.next()
             pr.close()
         else:
+            if _host_mode(prev_scene, host_cfg, width, height) == "corner":
+                prev_scene = dict(prev_scene, visual=dict(prev_scene.get("visual") or {}, _host_corner=True))
             pr = SceneRenderer(prev_scene, prev_asset, width, height, prev_duration, cutouts)
             prev_frame = pr.fx(pr.base(prev_duration), prev_duration)
         prev_frame = frame_fx.finish(prev_frame, 0, grade=True)
@@ -668,7 +870,6 @@ def render_scene_segment(job):
          "-s", f"{width}x{height}", "-r", str(FPS), "-i", "-",
          "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-tune", "film", "-pix_fmt", "yuv420p",
          "-r", str(FPS), out], stdin=subprocess.PIPE)
-    total = int(round(duration * FPS))
     label = _scene_label(scene)
     credit = _credit_line(scene)
     lower = scene.get("lower_third") or ""
@@ -683,11 +884,15 @@ def render_scene_segment(job):
         if prev_frame is not None and t < XFADE:
             img = Image.blend(prev_frame, img, _ease(t / XFADE))
         img = img.convert("RGBA")
+        if host is not None:
+            pop = _ease(t / 0.35) if pop_in else 1.0
+            host.draw(img, host_mode, pose, mouths[n] if n < len(mouths) else "closed",
+                      n in blinks, t, float(env[n]) if n < len(env) else 0.0, pop)
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
         overlay.chip(draw, label, t)
         overlay.lower_third(draw, lower, t, duration)
-        overlay.credit(draw, credit)
+        overlay.credit(draw, credit, top=host_mode == "corner")
         overlay.caption(draw, phrases, t)
         img.alpha_composite(layer)
         enc.stdin.write(img.convert("RGB").tobytes())
@@ -855,10 +1060,18 @@ def render(path, out_dir=None, scenes_spec=None, voice=None, speed=None, engine=
     chosen = _scene_range(scenes_spec, len(scenes))
     scenes = [scenes[i] for i in chosen]
 
+    host_cfg = None
+    if exp.get("host"):
+        host_cfg = dict(exp["host"])
+        pack = host_cfg.get("pack", "assets/host/archie")
+        host_cfg["pack"] = pack if os.path.isabs(pack) else os.path.join(ROOT, pack)
     assets, audio, durations, words = [], [], [], []
     for scene in scenes:
         visual = scene.get("visual") or {}
-        assets.append(resolve_asset(visual, directory, cache) if (visual.get("file") or visual.get("url")) else None)
+        if visual.get("kind") == "host" and not (visual.get("file") or visual.get("url")):
+            assets.append(host_cfg and Host(host_cfg["pack"]).studio)
+        else:
+            assets.append(resolve_asset(visual, directory, cache) if (visual.get("file") or visual.get("url")) else None)
         text = (scene.get("narration") or "").strip()
         if text:
             wav = os.path.join(work, f"{scene['id']}.wav")
@@ -878,7 +1091,8 @@ def render(path, out_dir=None, scenes_spec=None, voice=None, speed=None, engine=
     for i, scene in enumerate(scenes):
         prev = (scenes[i - 1], assets[i - 1], durations[i - 1]) if i > 0 else None
         seg = os.path.join(work, f"seg_{i:03d}_{scene['id']}.mp4")
-        jobs.append((scene, assets[i], prev, width, height, durations[i], words[i], seg, cutouts))
+        jobs.append((scene, assets[i], prev, width, height, durations[i], words[i], seg, cutouts,
+                     host_cfg, audio[i]))
     workers = workers or max(1, min(4, os.cpu_count() or 1))
     with ProcessPoolExecutor(max_workers=workers) as pool:
         segments = list(pool.map(render_scene_segment, jobs))

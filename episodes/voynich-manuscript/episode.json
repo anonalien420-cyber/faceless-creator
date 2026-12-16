@@ -230,6 +230,12 @@
       "url": "https://pre1600ms.beinecke.library.yale.edu/docs/pre1600.ms408.htm",
       "publisher": "Beinecke Rare Book & Manuscript Library, Yale",
       "type": "institution"
+     },
+     {
+      "title": "New multispectral analysis of Voynich manuscript reveals hidden details",
+      "url": "https://arstechnica.com/science/2024/09/new-multispectral-analysis-of-voynich-manuscript-reveals-hidden-details/",
+      "publisher": "Ars Technica",
+      "type": "news"
      }
     ]
    },
@@ -405,14 +411,18 @@
   "title": "The Voynich Manuscript: the book no one can read",
   "format": "long",
   "voice": "bm_george",
-  "speed": 0.92,
+  "speed": 0.95,
   "music": "assets/music/lightless-dawn-kevin-macleod.ogg",
+  "host": {
+   "pack": "assets/host/archie",
+   "default_mode": "corner"
+  },
   "music_credit": "\"Lightless Dawn\" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 3.0 License, http://creativecommons.org/licenses/by/3.0/",
-  "description": "A six-hundred-year-old book of strange plants, star charts and bathing figures, written in a script no one can read. Here is what the evidence actually shows about the Voynich manuscript, and what is still unknown.\n\nCartoon scenes are illustrations of the sourced narration, not historical images; real manuscript pages and portraits are credited on screen.",
+  "description": "A six-hundred-year-old book of strange plants, star charts and bathing figures, written in a script no one can read. Here is what the evidence actually shows about the Voynich manuscript, and what is still unknown.\n\nCartoon scenes are illustrations of the sourced narration, not historical images; real manuscript pages and portraits are credited on screen. Your host, Archie, is an original cartoon character.",
   "scenes": [
    {
     "id": "s00",
-    "narration": "The parchment of this book is about six hundred years old. Its pages are filled with strange plants, star charts and bathing figures, written in a script that no one has ever been able to read.",
+    "narration": "Take a look at this page. The parchment it's written on is about six hundred years old. It's full of strange plants, star charts and bathing figures, all in a script that no one has ever been able to read.",
     "claim_ids": [
      "c00"
     ],
@@ -429,7 +439,10 @@
       "dust"
      ]
     },
-    "lower_third": ""
+    "lower_third": "",
+    "host": {
+     "pose": "point"
+    }
    },
    {
     "id": "title",
@@ -448,8 +461,25 @@
     "duration": 4.5
    },
    {
+    "id": "hi",
+    "narration": "I'm Archie, and this is The Deep Scan. Let's dig into what we actually know.",
+    "claim_ids": [],
+    "visual": {
+     "kind": "host",
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "",
+    "host": {
+     "pose": "open"
+    },
+    "aside": true
+   },
+   {
     "id": "s01",
-    "narration": "In 1912, a rare book dealer named Wilfrid Voynich bought it from a Jesuit college at Frascati, near Rome.",
+    "narration": "So, here's how the story starts. In 1912, a rare book dealer named Wilfrid Voynich bought it from a Jesuit college at Frascati, near Rome.",
     "claim_ids": [
      "c01"
     ],
@@ -462,11 +492,14 @@
       "dust"
      ]
     },
-    "lower_third": "1912 · Frascati, near Rome"
+    "lower_third": "1912 · Frascati, near Rome",
+    "host": {
+     "pose": "neutral"
+    }
    },
    {
     "id": "s02",
-    "narration": "Today, the book carries his name.",
+    "narration": "That's him. And today, the book carries his name.",
     "claim_ids": [
      "c02"
     ],
@@ -481,11 +514,14 @@
      "motion": "push_in"
     },
     "lower_third": "Wilfrid Voynich",
+    "host": {
+     "pose": "point"
+    },
     "min_duration": 4.0
    },
    {
     "id": "s03",
-    "narration": "With it was a letter, written in Prague in the sixteen sixties, and still preserved.",
+    "narration": "Now, tucked inside was a letter, written in Prague in the sixteen sixties. And it's still preserved.",
     "claim_ids": [
      "c03"
     ],
@@ -498,11 +534,14 @@
       "flicker"
      ]
     },
-    "lower_third": "Prague · 1660s"
+    "lower_third": "Prague · 1660s",
+    "host": {
+     "pose": "open"
+    }
    },
    {
     "id": "s04",
-    "narration": "Its writer was the Prague physician Johannes Marcus Marci.",
+    "narration": "Its writer was a Prague physician, Johannes Marcus Marci.",
     "claim_ids": [
      "c04"
     ],
@@ -516,7 +555,10 @@
      "title": "Johannes Marcus Marci, engraving",
      "motion": "push_in"
     },
-    "lower_third": "Johannes Marcus Marci"
+    "lower_third": "Johannes Marcus Marci",
+    "host": {
+     "pose": "point"
+    }
    },
    {
     "id": "s05",
@@ -530,7 +572,10 @@
      "ai_generated": true,
      "motion": "pan_right"
     },
-    "lower_third": ""
+    "lower_third": "",
+    "host": {
+     "pose": "neutral"
+    }
    },
    {
     "id": "s06",
@@ -555,11 +600,14 @@
      ]
     },
     "lower_third": "Athanasius Kircher",
+    "host": {
+     "pose": "point"
+    },
     "min_duration": 4.0
    },
    {
     "id": "s07",
-    "narration": "The letter says that Emperor Rudolf the Second had once paid six hundred gold ducats for the book, believing it was the work of the medieval friar Roger Bacon.",
+    "narration": "And here's where it gets interesting. The letter says Emperor Rudolf the Second once paid six hundred gold ducats for the book, believing it was the work of the medieval friar Roger Bacon.",
     "claim_ids": [
      "c05"
     ],
@@ -573,11 +621,14 @@
      "title": "Emperor Rudolf II, engraving by Aegidius Sadeler, 1609",
      "motion": "tilt_down"
     },
-    "lower_third": "Emperor Rudolf II · 600 gold ducats"
+    "lower_third": "Emperor Rudolf II · 600 gold ducats",
+    "host": {
+     "pose": "think"
+    }
    },
    {
     "id": "s08",
-    "narration": "Yale's Beinecke Library calls the Roger Bacon idea pure speculation.",
+    "narration": "But Yale's Beinecke Library calls the Roger Bacon idea pure speculation.",
     "claim_ids": [
      "c06"
     ],
@@ -591,11 +642,14 @@
      "title": "A page of continuous text, Voynich manuscript",
      "motion": "drift"
     },
-    "lower_third": ""
+    "lower_third": "",
+    "host": {
+     "pose": "open"
+    }
    },
    {
     "id": "s09",
-    "narration": "The book has a hundred and two parchment leaves, some of them fold-outs. The first section shows a hundred and thirteen plants that no one has identified.",
+    "narration": "So, what's actually inside? A hundred and two parchment leaves, some of them fold-outs. The first section shows a hundred and thirteen plants that no one has identified.",
     "claim_ids": [
      "c07"
     ],
@@ -609,7 +663,10 @@
      "title": "A botanical page, Voynich manuscript",
      "motion": "tilt_up"
     },
-    "lower_third": "Part I · Plants"
+    "lower_third": "Part I · Plants",
+    "host": {
+     "pose": "point"
+    }
    },
    {
     "id": "s10",
@@ -630,7 +687,10 @@
       "stars"
      ]
     },
-    "lower_third": "Part II · Star diagrams"
+    "lower_third": "Part II · Star diagrams",
+    "host": {
+     "pose": "point"
+    }
    },
    {
     "id": "s11",
@@ -648,11 +708,14 @@
      "title": "A 'biological' page with bathing figures",
      "motion": "tilt_down"
     },
-    "lower_third": "Part III · Bathing figures"
+    "lower_third": "Part III · Bathing figures",
+    "host": {
+     "pose": "think"
+    }
    },
    {
     "id": "s12",
-    "narration": "A huge fold-out page holds nine linked medallions.",
+    "narration": "There's a huge fold-out page with nine linked medallions.",
     "claim_ids": [
      "c10"
     ],
@@ -667,6 +730,9 @@
      "motion": "pull_out"
     },
     "lower_third": "Part IV · Nine medallions",
+    "host": {
+     "pose": "open"
+    },
     "min_duration": 4.0
    },
    {
@@ -685,11 +751,32 @@
      "title": "A pharmaceutical page with jars and roots",
      "motion": "pan_left"
     },
-    "lower_third": "Parts V and VI"
+    "lower_third": "Parts V and VI",
+    "host": {
+     "pose": "point"
+    }
    },
    {
     "id": "s14",
-    "narration": "All of it is written in an unidentified script. Several scholars have claimed to crack it, but for the most part, the text remains an unsolved puzzle.",
+    "narration": "And all of it is written in an unidentified script. Several scholars have claimed to crack it. But for the most part, the text is still an unsolved puzzle.",
+    "claim_ids": [
+     "c12"
+    ],
+    "visual": {
+     "kind": "host",
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "",
+    "host": {
+     "pose": "open"
+    }
+   },
+   {
+    "id": "s14b",
+    "narration": "Even professional codebreakers have pored over it.",
     "claim_ids": [
      "c12"
     ],
@@ -702,11 +789,15 @@
       "dust"
      ]
     },
-    "lower_third": ""
+    "lower_third": "",
+    "host": {
+     "pose": "think"
+    },
+    "min_duration": 4.0
    },
    {
     "id": "s15",
-    "narration": "In 2009, a University of Arizona team led by Greg Hodgins radiocarbon dated tiny samples of parchment from four of its pages.",
+    "narration": "So, scientists tried something different. In 2009, a University of Arizona team led by Greg Hodgins radiocarbon dated tiny samples of parchment from four of its pages.",
     "claim_ids": [
      "c13"
     ],
@@ -716,11 +807,14 @@
      "ai_generated": true,
      "motion": "pan_right"
     },
-    "lower_third": "2009 · University of Arizona"
+    "lower_third": "2009 · University of Arizona",
+    "host": {
+     "pose": "neutral"
+    }
    },
    {
     "id": "s16",
-    "narration": "The parchment was made between 1404 and 1438, a century older than scholars had previously thought.",
+    "narration": "The parchment was made between 1404 and 1438. That's a century older than scholars had previously thought.",
     "claim_ids": [
      "c14"
     ],
@@ -737,11 +831,14 @@
       "stars"
      ]
     },
-    "lower_third": "Parchment dated 1404–1438"
+    "lower_third": "Parchment dated 1404–1438",
+    "host": {
+     "pose": "open"
+    }
    },
    {
     "id": "s17",
-    "narration": "In 2020, the medieval manuscript scholar Lisa Fagin Davis studied the handwriting, and identified five different scribes.",
+    "narration": "Then, in 2020, the medieval manuscript scholar Lisa Fagin Davis studied the handwriting, and identified five different scribes.",
     "claim_ids": [
      "c15"
     ],
@@ -754,11 +851,14 @@
       "dust"
      ]
     },
-    "lower_third": "2020 · Lisa Fagin Davis"
+    "lower_third": "2020 · Lisa Fagin Davis",
+    "host": {
+     "pose": "neutral"
+    }
    },
    {
     "id": "s18",
-    "narration": "In 2024, she analysed multispectral images of ten pages, taken in 2014 under ultraviolet and infrared light.",
+    "narration": "In 2024, she analysed multispectral images of ten pages, taken back in 2014 under ultraviolet and infrared light.",
     "claim_ids": [
      "c16"
     ],
@@ -771,11 +871,14 @@
       "flicker"
      ]
     },
-    "lower_third": "2014 scans · 2024 analysis"
+    "lower_third": "2014 scans · 2024 analysis",
+    "host": {
+     "pose": "open"
+    }
    },
    {
     "id": "s19",
-    "narration": "On the first page, they revealed three faded columns of added lettering, which could be an early attempt to decode the script.",
+    "narration": "And on the first page, they revealed three faded columns of added lettering. They could be an early attempt to decode the script.",
     "claim_ids": [
      "c17"
     ],
@@ -785,11 +888,14 @@
      "ai_generated": true,
      "motion": "pull_out"
     },
-    "lower_third": ""
+    "lower_third": "",
+    "host": {
+     "pose": "point"
+    }
    },
    {
     "id": "s20",
-    "narration": "Davis suggests the handwriting may belong to Marci himself.",
+    "narration": "Davis suggests that handwriting may belong to Marci himself. But that's still debated.",
     "claim_ids": [
      "c18"
     ],
@@ -804,11 +910,14 @@
      "motion": "pull_out"
     },
     "lower_third": "Hypothesis: still debated",
+    "host": {
+     "pose": "think"
+    },
     "min_duration": 4.0
    },
    {
     "id": "s21",
-    "narration": "Today the manuscript is kept at Yale's Beinecke Library, as MS 408, and the entire book has been digitized for anyone to study.",
+    "narration": "Today, the manuscript is kept at Yale's Beinecke Library, as MS 408. And the whole book has been digitized, so anyone can study it.",
     "claim_ids": [
      "c19"
     ],
@@ -822,11 +931,14 @@
      "title": "Beinecke Rare Book & Manuscript Library, Yale",
      "motion": "push_in"
     },
-    "lower_third": "Beinecke MS 408"
+    "lower_third": "Beinecke MS 408",
+    "host": {
+     "pose": "open"
+    }
    },
    {
     "id": "s22",
-    "narration": "But who wrote it, in what language, and why, remain unknown.",
+    "narration": "But who wrote it, in what language, and why? That's still unknown.",
     "claim_ids": [
      "c20"
     ],
@@ -840,7 +952,27 @@
      ]
     },
     "lower_third": "Author: unknown",
-    "min_duration": 9.0
+    "host": {
+     "pose": "think"
+    }
+   },
+   {
+    "id": "bye",
+    "narration": "I'm Archie. Thanks for digging in with me, and I'll see you on the next Deep Scan.",
+    "claim_ids": [],
+    "visual": {
+     "kind": "host",
+     "motion": "push_in",
+     "fx": [
+      "dust"
+     ]
+    },
+    "lower_third": "",
+    "host": {
+     "pose": "open"
+    },
+    "aside": true,
+    "min_duration": 6.5
    }
   ]
  }
