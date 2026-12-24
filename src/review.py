@@ -2,8 +2,8 @@
 correct the pipeline — within safe bounds only.
 
 Inputs (real numbers only, never invented):
-- YouTube Data API, when token.json + client_secrets.json exist and the
-  channel can be read: views, likes, comments per recent video.
+- YouTube Data API, when token.json (or the YT_TOKEN env secret) exists
+  and the channel can be read: views, likes, comments per recent video.
   Retention/average-view-duration needs the Analytics API and is NOT
   fetched here; those fields stay null unless the manual file provides
   them.
@@ -83,11 +83,16 @@ def load_manual_stats(path):
 def load_youtube_stats():
     """Best-effort YouTube Data API read (views/likes/comments only).
 
-    Returns [] unless token.json + client_secrets.json exist and the
-    API call succeeds. Retention is NOT available from the Data API,
+    Returns [] unless token.json (or the YT_TOKEN env secret) exists and
+    the API call succeeds. Retention is NOT available from the Data API,
     so it stays null here. Any failure falls back to manual stats.
     """
-    if not (os.path.exists("token.json") and os.path.exists("client_secrets.json")):
+    try:
+        from src.upload import _materialize_token_from_secret
+    except ImportError:
+        from upload import _materialize_token_from_secret
+    _materialize_token_from_secret()
+    if not os.path.exists("token.json"):
         return []
     try:
         from google.auth.transport.requests import Request

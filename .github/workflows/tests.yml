@@ -61,7 +61,7 @@ jobs:
           # Mirrors daily.yml exactly (CPU-only torch, pinned kokoro,
           # spacy model for misaki's English G2P) so the tests prove the
           # same environment the daily pipeline narrates in.
-          pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "torch>=2.2,<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
           python -m spacy download en_core_web_sm
       - name: Pre-download Kokoro-82M + smoke-test locked narrator (bm_george)

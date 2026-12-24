@@ -13,7 +13,7 @@ Usage (called by .github/workflows/crosspost.yml, manual trigger only):
 
 Queue file: data/crosspost_queue.json — a JSON list of entries:
     {"video_id": "RB38KIarTcg", "title": "...", "hook": "...",
-     "platforms": ["facebook", "reddit"], "subreddit": "r/UnsolvedMysteries"}
+     "platforms": ["facebook", "reddit"], "subreddit": "UnsolvedMysteries"}
 
 A video is only crossposted if a human put it in the queue. Nothing here
 discovers, picks, or auto-posts videos on its own.
@@ -90,6 +90,14 @@ def post_facebook(entry, text):
     print(f"Facebook: posted (id {body.get('id')})")
 
 
+def normalize_subreddit(name):
+    """Return a bare subreddit name without a leading r/ or /r/ prefix."""
+    cleaned = str(name or "").strip().strip("/")
+    if cleaned.lower().startswith("r/"):
+        cleaned = cleaned[2:]
+    return cleaned or "UnsolvedMysteries"
+
+
 def post_reddit(entry, text):
     client_id = os.environ.get("REDDIT_CLIENT_ID")
     client_secret = os.environ.get("REDDIT_CLIENT_SECRET")
@@ -98,7 +106,7 @@ def post_reddit(entry, text):
     if not all([client_id, client_secret, username, password]):
         fail("Reddit: REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET / "
              "REDDIT_USERNAME / REDDIT_PASSWORD secrets are not set.")
-    subreddit = entry.get("subreddit", "r/UnsolvedMysteries")
+    subreddit = normalize_subreddit(entry.get("subreddit", "UnsolvedMysteries"))
     # Token exchange (password grant) then link submission, stdlib only.
     import base64
     basic = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
