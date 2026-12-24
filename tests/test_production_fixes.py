@@ -604,5 +604,61 @@ class JfkRenderFixTests(unittest.TestCase):
         self.assertEqual([item["title"] for item in sidecar["assets"]], ["Used still"])
 
 
+class AutopostReadinessTests(unittest.TestCase):
+    def test_workflows_pin_torch_below_2_16(self):
+        for name in ("daily.yml", "tests.yml"):
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            self.assertIn("torch>=2.2,<2.16", text, name)
+            self.assertNotIn("torch>=2.2,<3", text, name)
+
+    def test_daily_artifact_upload_runs_only_on_success(self):
+        import yaml
+        doc = yaml.safe_load((ROOT / ".github/workflows/daily.yml").read_text(encoding="utf-8"))
+        steps = doc["jobs"]["build"]["steps"]
+        upload_step = next(s for s in steps if s.get("name") == "Upload explainer outputs")
+        self.assertIn("success()", upload_step["if"])
+        self.assertNotIn("always()", upload_step["if"])
+
+    def test_weekly_review_passes_yt_token_secret(self):
+        import yaml
+        doc = yaml.safe_load((ROOT / ".github/workflows/weekly-review.yml").read_text(encoding="utf-8"))
+        steps = doc["jobs"]["review"]["steps"]
+        review_step = next(s for s in steps if str(s.get("name", "")).startswith("Weekly review"))
+        self.assertEqual(review_step.get("env", {}).get("YT_TOKEN"), "${{ secrets.YT_TOKEN }}")
+
+    def test_config_has_no_duplicate_language_key(self):
+        text = (ROOT / "config.yaml").read_text(encoding="utf-8")
+        matches = re.findall(r"^language:\s*", text, flags=re.M)
+        self.assertEqual(len(matches), 1)
+
+    def test_auto_crosspost_normalizes_subreddit(self):
+        from scripts.auto_crosspost import normalize_subreddit
+        self.assertEqual(normalize_subreddit("r/UnsolvedMysteries"), "UnsolvedMysteries")
+        self.assertEqual(normalize_subreddit("/r/AncientHistory/"), "AncientHistory")
+        self.assertEqual(normalize_subreddit("R/history"), "history")
+        self.assertEqual(normalize_subreddit("UnsolvedMysteries"), "UnsolvedMysteries")
+        self.assertEqual(normalize_subreddit(""), "UnsolvedMysteries")
+
+    def test_review_materializes_yt_token_without_client_secrets(self):
+        from src import review
+        with tempfile.TemporaryDirectory() as temp:
+            prev = os.getcwd()
+            os.chdir(temp)
+            try:
+                with mock.patch.dict(os.environ, {"YT_TOKEN": ""}, clear=False):
+                    self.assertEqual(review.load_youtube_stats(), [])
+                    self.assertFalse(os.path.exists("token.json"))
+                fake_token = json.dumps({"placeholder": "test-token"})
+                with mock.patch.dict(os.environ, {"YT_TOKEN": fake_token}, clear=False):
+                    # Regardless of whether googleapiclient is installed, token.json
+                    # must be materialized without requiring client_secrets.json and
+                    # invalid credentials must fail soft to [].
+                    self.assertEqual(review.load_youtube_stats(), [])
+                    self.assertTrue(os.path.exists("token.json"))
+                    self.assertEqual(Path("token.json").read_text(encoding="utf-8"), fake_token)
+            finally:
+                os.chdir(prev)
+
+
 if __name__ == "__main__":
     unittest.main()

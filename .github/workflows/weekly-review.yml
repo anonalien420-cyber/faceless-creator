@@ -41,6 +41,8 @@ jobs:
       - name: Install Python deps
         run: pip install -r requirements.txt
       - name: Weekly review (auto-corrects within safe bounds only)
+        env:
+          YT_TOKEN: ${{ secrets.YT_TOKEN }}
         run: |
           python -m src.review --stats data/video_stats.json \
             --config config.yaml \

@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           # CPU-only torch, pinned kokoro, spacy model for misaki's English G2P.
-          pip install --no-cache-dir "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "torch>=2.2,<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
           python -m spacy download en_core_web_sm
       - name: Cache archival media
@@ -98,7 +98,7 @@ jobs:
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
       - name: Upload explainer outputs
-        if: ${{ always() && env.EMPTY_QUEUE != '1' && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
+        if: ${{ success() && env.EMPTY_QUEUE != '1' && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
         uses: actions/upload-artifact@v4
         with:
           name: explainer-video
