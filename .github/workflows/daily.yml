@@ -97,6 +97,20 @@ jobs:
           ARGS=(--skip-video --skip-script-review)
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
+      - name: Upload explainer to YouTube (opt-in, scheduled peak window)
+        if: ${{ success() && env.EMPTY_QUEUE != '1' && vars.UPLOAD_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
+        env:
+          UPLOAD_ENABLED: ${{ vars.UPLOAD_ENABLED }}
+          YT_TOKEN: ${{ secrets.YT_TOKEN }}
+          EPISODE_INPUT: ${{ inputs.episode }}
+        run: |
+          set -euo pipefail
+          EP="${EPISODE_INPUT:-}"
+          if [ -z "$EP" ]; then
+            EP=$(grep -v '^\s*#' episodes/queue.txt | sed '/^\s*$/d' | head -n1 || true)
+          fi
+          case "$EP" in episodes/*) DIR="$EP";; *) DIR="episodes/$EP";; esac
+          python scripts/upload_explainer.py --episode "$DIR" --out "data/explainer/$(basename "$DIR")"
       - name: Upload explainer outputs
         if: ${{ success() && env.EMPTY_QUEUE != '1' && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
         uses: actions/upload-artifact@v4
@@ -109,6 +123,7 @@ jobs:
             data/explainer/**/*.srt
             data/explainer/**/description.md
             data/explainer/**/explainer_report.json
+            data/explainer/**/upload_result.json
       - name: Upload idea outputs
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ideas' }}
         uses: actions/upload-artifact@v4

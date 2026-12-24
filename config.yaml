@@ -224,7 +224,7 @@ script_style: narrative
 #   package audit flags are the gate (both must be true).
 script_review_required: true
 research_language: "en"
-research_llm_tier: "template"
+research_llm_tier: "api"
 topic_memory: true
 topic_memory_days: 30
 trend_velocity: true
@@ -248,7 +248,7 @@ scene_broll: true
 #   the review loop). A failed/rejected upload is never logged as published.
 # show_citations: show verified source citations on screen for history
 #   videos (a trust signal). Only real, non-placeholder sources are shown.
-analytics_enabled: false
+analytics_enabled: true
 analytics_lookback_days: 28
 verify_upload: true
 upload_process_timeout: 300
