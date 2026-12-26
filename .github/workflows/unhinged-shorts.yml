@@ -1,0 +1,45 @@
+name: UNHINGED Shorts
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: Number of original Shorts to generate
+        required: true
+        default: "1"
+  schedule:
+    - cron: "0 16 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: unhinged_shorts/requirements.txt
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install Python dependencies
+        run: pip install -r unhinged_shorts/requirements.txt
+      - name: Generate episodes
+        env:
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          TTS_VOICE: en-US-GuyNeural
+          CHANNEL_NAME: UNHINGED
+        run: python unhinged_shorts/generate.py --output output --count "${{ inputs.count || '1' }}"
+      - name: Upload production files
+        uses: actions/upload-artifact@v4
+        with:
+          name: unhinged-shorts-${{ github.run_number }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
