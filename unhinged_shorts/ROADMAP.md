@@ -3,8 +3,9 @@
 ## v1: script-to-review-package
 - [x] Generate original JSON episodes through an OpenAI-compatible LLM endpoint.
 - [x] Validate scene count and target runtime.
+- [x] Save scene-by-scene visual prompts/storyboard.
 - [x] Generate narration and timed captions.
-- [x] Render a vertical MP4 with original animated typography cards.
+- [x] Render a basic vertical MP4 with burned-in captions.
 - [x] Scheduled/manual GitHub Actions artifact generation.
 - [ ] Unit tests and retry/repair loop for malformed model output.
 - [ ] Persistent character bible and episode similarity checks.
