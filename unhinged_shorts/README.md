@@ -1,17 +1,17 @@
 # UNHINGED Shorts Automation
 
-An AI-first production pipeline for original 30–60 second animated comedy Shorts: savage dialogue, absurd fictional plots, recurring characters, and punchline twists.
+An AI-first production pipeline for original 30–60 second comedy Shorts: savage dialogue, absurd fictional plots, recurring characters, and punchline twists.
 
 ## What this starter does
 - Generates original episode concepts and structured scripts using an OpenAI-compatible chat-completions API.
-- Enforces a compact 30–60 second script format, recurring-character continuity, and originality constraints.
-- Produces narration with free Edge TTS and subtitle files.
-- Renders a vertical 1080×1920 MP4 with animated scene cards and captions using FFmpeg.
+- Enforces a compact 30–60 second script format and stores scene-by-scene visual prompts.
+- Produces narration with free Edge TTS and timed subtitle files.
+- Renders a vertical 1080×1920 MP4 with a simple dark background and burned-in captions.
 - Stores each episode as a reviewable artifact.
 - Runs on a GitHub Actions schedule or manual dispatch.
 
 ## Important limitation
-This first version renders animated typography/story cards. It does **not** yet generate bespoke character animation or call a commercial AI-video service. Those services require provider-specific API credentials, quotas, and often paid credits. The pipeline is structured so a video provider can be added without rewriting the story engine. It does not claim to provide unlimited free AI video.
+This is a working **script + narration + caption + basic video-render MVP**, not the finished AI animation factory. The MP4 currently uses a simple background; it does not yet generate bespoke character animation, scene footage, or music/SFX. Those require a selected image/video provider, provider-specific API credentials, and usually limited or paid credits. The storyboard prompts are saved so that visual generation can be added as a separate stage. There is no unlimited free AI video service hidden in this setup.
 
 ## Quick start
 1. Copy `.env.example` values into your environment or GitHub Actions Secrets.
