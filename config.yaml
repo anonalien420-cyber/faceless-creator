@@ -46,7 +46,6 @@ peak_windows:
   - "shorts:weekend:11:00-13:00"
   - "long:weekday:17:00-20:00"
   - "long:weekend:11:00-13:00"
-language: en
 videos_per_run: 3
 # --- Series + funnel ---
 # series_name: the series every daily output belongs to (e.g. "The 7-Day Fix").
