@@ -296,3 +296,11 @@ cover_frame: true
 engagement_drafts: true
 auto_backup: true
 backup_keep: 14
+
+
+# Explainer-only free narration. Per-episode explainer.narrator or CLI overrides.
+# No paid service is selected or called by the explainer renderer.
+explainer_narration:
+  engine: "kokoro"
+  voice: "af_heart"
+  speed: 0.92

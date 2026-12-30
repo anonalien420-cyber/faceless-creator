@@ -677,3 +677,43 @@ data/
   were not available; not tested live).
 - Full end-to-end `src.run` render (needs narration audio + ffmpeg at
   runtime; `src.video` itself was compile-checked only).
+
+
+## Free vertical cartoon + archival-photo Short
+
+The opt-in `archive_print` style keeps real, credited photographs inside tilted
+cream prints over painted cartoon backgrounds. The reusable host changes poses,
+mouth shapes, blinks and head/body motion from narration timings. Art is bundled:
+no image API, paid voice service or secret is needed to render it.
+
+Local setup (Python 3.11; also install system `ffmpeg` and `espeak-ng`):
+
+```bash
+python3.11 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+pip install 'torch==2.5.1+cpu' --index-url https://download.pytorch.org/whl/cpu
+pip install 'kokoro==0.9.4' soundfile 'transformers==4.51.3'
+python -m spacy download en_core_web_sm
+python -m src.explainer episodes/antikythera-vertical --preview --out data/vertical-review
+```
+
+The first run downloads the free Kokoro model. The example uses **Heart**
+(`af_heart`), speed `0.92`. To try **Michael**, change just
+`explainer.narrator.voice` to `am_michael` in
+`episodes/antikythera-vertical/episode.json`. Voice/speed can also be set in
+`config.yaml` or overridden with `--voice` / `--speed`; explicit episode settings win
+over config. Existing long episodes retain their explicit voice and classic layout.
+
+This example is unqueued and **not human approved**. `--preview` keeps all
+fact/rights checks and burns in an approval-pending banner; it does not publish.
+After a person actually reviews the sources/script and records
+`audit.research_approved: true`, `audit.script_approved: true` and their real
+`audit.approved_by` in the episode, the clean, local-only render command is:
+
+```bash
+python -m src.explainer episodes/antikythera-vertical --out data/vertical-clean
+```
+
+No upload occurs. See [the explainer guide](docs/explainer.md) for the episode
+fields, host rig and rights requirements.
