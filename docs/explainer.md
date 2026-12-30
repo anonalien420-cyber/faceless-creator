@@ -88,3 +88,86 @@ a workshop, a city), keep it generic or silhouetted.
 `.github/workflows/daily.yml` renders the first id in `episodes/queue.txt`.
 Remove an id once it's published. The `ideas` dispatch mode runs the old
 trend pipeline with `--skip-video`, so it only proposes topics.
+
+## Vertical archive-print style (free, offline)
+
+`explainer.style: "archive_print"` with `format: "short"` renders the approved
+painted cartoon setting, cream photo print, bold highlighted headline and the
+same recurring host. Classic long/short packages keep the existing renderer.
+Each scene keeps its **genuine historical photo** in `visual` with the existing
+credit, licence and source-page fields. No historical image is generated or
+repainted. The print's attribution strip is static and reserved: neither the
+host nor captions can cover it. `visual.crop` is an optional fractional
+`[left, top, right, bottom]`; `print_angle` accepts -4 to 4 degrees.
+
+See `episodes/antikythera-vertical/episode.json` for a complete reusable example:
+
+```json
+{
+  "headline": "Only *82 fragments* survive",
+  "visual": {
+    "kind": "photo", "file": "media/photo.jpg",
+    "source_page": "https://commons.wikimedia.org/wiki/File:Example.jpg",
+    "credit": "Photographer", "license": "CC BY-SA 4.0"
+  },
+  "illustration": {
+    "background": {"file": "art/painted.png", "ai_generated": true},
+    "host": {"file": "art/host/rig.json", "ai_generated": true}
+  }
+}
+```
+
+Star pairs highlight headline words. Keep headlines to three short lines.
+Narration and `claim_ids` remain mandatory for spoken facts, including headline
+claims. The AI-art disclosure is burned in separately from **REAL PHOTO**.
+
+### Animated narrator
+
+The bundled six-pose host rig is pre-made art, not a render-time API call.
+Word times from Kokoro drive approximate mouth shapes, closed-mouth pauses,
+pose changes every six words, blinks, head nods and body movement. This is
+word-timed cartoon lip motion, not phoneme-accurate facial capture.
+Optional scene `host_cues: [{"word": 0, "pose": "look"}, {"word": 6, "pose": "point"}]`
+lets an episode change gestures on spoken-word indices.
+Rig JSON contains `canvas`, `order` and `poses`; each pose specifies a local
+RGBA `file` and pixel coordinates for `face`, `eyes`, `mouth` and `neck`.
+New episodes can reuse the rig without generating any new assets.
+
+### Free voice settings
+
+The new vertical example defaults to free Kokoro `af_heart` at speed `0.92`.
+To try Michael, change only `explainer.narrator.voice` to `am_michael` in its
+episode.json. The original long Antikythera episode keeps its explicit
+`bm_george` setting unchanged. Change free voices in
+`config.yaml`:
+
+```yaml
+explainer_narration:
+  engine: kokoro
+  voice: af_heart
+  speed: 0.92
+```
+
+Override per episode with `explainer.narrator: {"voice": "af_heart", "speed": 0.92}`,
+or use `--voice af_heart --speed 0.92`. Existing episode `voice`, `speed` and
+`voice_engine` settings are still supported. CLI wins over episode, then config.
+Only free `kokoro` and legacy `edge` engines are selectable by this renderer.
+No ElevenLabs secret or paid image service is needed. A missing Kokoro install
+fails clearly rather than substituting another voice. The voice and speed are
+recorded in `explainer_report.json` and are part of the narration cache key.
+
+### Honest previews, not publication approval
+
+The Antikythera vertical example is **not human approved and not queued**.
+An ordinary render/check refuses it. For review only:
+
+```bash
+python -m src.explainer episodes/antikythera-vertical --preview --check
+python -m src.explainer episodes/antikythera-vertical --preview --out /tmp/antikythera-preview
+```
+
+`--preview` waives only the two human-approval flags; claims, hedging, attribution
+and licences are still checked. Every rendered frame carries a conspicuous
+`PREVIEW - NOT HUMAN APPROVED` banner, and the report records `preview: true`,
+`human_approved: false`. This command never uploads anything. Human review is
+still required before changing the approval flags or adding a package to a queue.
