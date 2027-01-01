@@ -1,0 +1,303 @@
+{
+  "id": "antikythera-vertical",
+  "niche": "history mysteries investigated with modern tech",
+  "research": {
+    "topic": "The Antikythera Mechanism",
+    "claims": [
+      {
+        "id": "c00",
+        "text": "The mechanism is a corroded bronze device over two thousand years old that predicted eclipses.",
+        "classification": "KNOWN",
+        "sources": [
+          {
+            "title": "Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism (Freeth et al., 2006)",
+            "url": "https://www.nature.com/articles/nature05357",
+            "publisher": "Nature",
+            "type": "paper"
+          },
+          {
+            "title": "Calendars with Olympiad display and eclipse prediction on the Antikythera Mechanism (Freeth et al., 2008)",
+            "url": "https://www.nature.com/articles/nature07130",
+            "publisher": "Nature",
+            "type": "paper"
+          },
+          {
+            "title": "Antikythera mechanism",
+            "url": "https://en.wikipedia.org/wiki/Antikythera_mechanism",
+            "publisher": "Wikipedia (lead only)",
+            "type": "lead"
+          }
+        ]
+      },
+      {
+        "id": "c02",
+        "text": "They found an ancient shipwreck with bronze and marble statues.",
+        "classification": "KNOWN",
+        "sources": [
+          {
+            "title": "Return to Antikythera",
+            "url": "https://www.whoi.edu/oceanus/feature/antikythera/",
+            "publisher": "WHOI Oceanus",
+            "type": "institution"
+          },
+          {
+            "title": "The Antikythera Shipwreck: the ship, the treasures, the mechanism",
+            "url": "https://www.namuseum.gr/en/temporary_exhibition/to-nayagio-ton-antikythiron-to-ploio-oi-thisayroi-o-michanismos/",
+            "publisher": "National Archaeological Museum, Athens",
+            "type": "museum"
+          }
+        ]
+      },
+      {
+        "id": "c03",
+        "text": "Sponge divers with the Greek Royal Navy recovered finds in 1900-1901, the first major underwater archaeological expedition.",
+        "classification": "KNOWN",
+        "sources": [
+          {
+            "title": "The Antikythera Shipwreck: the ship, the treasures, the mechanism",
+            "url": "https://www.namuseum.gr/en/temporary_exhibition/to-nayagio-ton-antikythiron-to-ploio-oi-thisayroi-o-michanismos/",
+            "publisher": "National Archaeological Museum, Athens",
+            "type": "museum"
+          },
+          {
+            "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+            "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+            "publisher": "Proceedings of the American Philosophical Society",
+            "type": "paper"
+          }
+        ]
+      },
+      {
+        "id": "c06",
+        "text": "82 fragments survive, about a third of the original, including 30 bronze gearwheels.",
+        "classification": "KNOWN",
+        "sources": [
+          {
+            "title": "A Model of the Cosmos in the ancient Greek Antikythera Mechanism (Freeth et al., 2021)",
+            "url": "https://www.nature.com/articles/s41598-021-84310-w",
+            "publisher": "Scientific Reports",
+            "type": "paper"
+          }
+        ]
+      },
+      {
+        "id": "c16",
+        "text": "Month names are Corinthian; origin points to Corinth or a colony, but maker and place are unknown.",
+        "classification": "DEBATED",
+        "sources": [
+          {
+            "title": "Calendars with Olympiad display and eclipse prediction on the Antikythera Mechanism (Freeth et al., 2008)",
+            "url": "https://www.nature.com/articles/nature07130",
+            "publisher": "Nature",
+            "type": "paper"
+          },
+          {
+            "title": "Jones, 'The Antikythera Mechanism and the Public Face of Greek Science' (Proc. American Philosophical Society, 2018)",
+            "url": "https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf",
+            "publisher": "Proceedings of the American Philosophical Society",
+            "type": "paper"
+          }
+        ]
+      }
+    ]
+  },
+  "audit": {
+    "research_approved": false,
+    "script_approved": false,
+    "approved_by": "pending human review",
+    "notes": "Unqueued style/animation preview. Claims copied from antikythera-mechanism; no human approval claimed."
+  },
+  "explainer": {
+    "format": "short",
+    "style": "archive_print",
+    "title": "Antikythera in fragments",
+    "description": "Preview only. A bronze astronomical calculator, recovered from an ancient wreck.",
+    "scenes": [
+      {
+        "id": "v01",
+        "headline": "This bronze machine is over *2,000 years old*",
+        "claim_ids": [
+          "c00"
+        ],
+        "narration": "This lump of corroded bronze is more than two thousand years old. Inside it is a machine that could predict eclipses.",
+        "visual": {
+          "kind": "photo",
+          "file": "media/fragA.webp",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/c/c8/Antikythera_Fragment_A_%28Front%29.webp",
+          "source_page": "https://commons.wikimedia.org/wiki/File:Antikythera_Fragment_A_(Front).webp",
+          "license": "CC BY 4.0",
+          "credit": "Logg Tandy",
+          "title": "Fragment A",
+          "motion": "push_in",
+          "crop": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        "print_angle": -2,
+        "min_duration": 7,
+        "illustration": {
+          "background": {
+            "file": "art/b1.png",
+            "ai_generated": true
+          },
+          "host": {
+            "file": "art/host/rig.json",
+            "ai_generated": true
+          }
+        }
+      },
+      {
+        "id": "v02",
+        "headline": "Divers raised treasures in *1900 and 1901*",
+        "claim_ids": [
+          "c03"
+        ],
+        "narration": "Divers spent 1900 and 1901 bringing the wreck's treasures to the surface.",
+        "visual": {
+          "kind": "photo",
+          "file": "media/wreck.jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Antikes_Wrack_von_Antikythera_03.jpg",
+          "source_page": "https://commons.wikimedia.org/wiki/File:Antikes_Wrack_von_Antikythera_03.jpg",
+          "license": "Public domain",
+          "credit": "Unknown photographer, 1900-01",
+          "title": "Officials, crew and sponge divers on the Greek navy ship Mykali, 1900-01",
+          "motion": "drift",
+          "crop": [
+            0,
+            0.05,
+            1,
+            0.95
+          ]
+        },
+        "print_angle": 2,
+        "min_duration": 7,
+        "illustration": {
+          "background": {
+            "file": "art/b2.png",
+            "ai_generated": true
+          },
+          "host": {
+            "file": "art/host/rig.json",
+            "ai_generated": true
+          }
+        }
+      },
+      {
+        "id": "v03",
+        "headline": "They found *bronze and marble* statues",
+        "claim_ids": [
+          "c02"
+        ],
+        "narration": "They found an ancient shipwreck with bronze and marble statues.",
+        "visual": {
+          "kind": "photo",
+          "file": "media/youth.jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Eph%C3%A8be_Antikythera_NAMA_%CE%A713396.jpg",
+          "source_page": "https://commons.wikimedia.org/wiki/File:Eph%C3%A8be_Antikythera_NAMA_%CE%A713396.jpg",
+          "license": "CC0",
+          "credit": "Jebulon",
+          "title": "The Antikythera Ephebe, recovered from the wreck",
+          "motion": "tilt_up",
+          "crop": [
+            0,
+            0.05,
+            1,
+            0.47
+          ]
+        },
+        "print_angle": -2,
+        "min_duration": 7,
+        "illustration": {
+          "background": {
+            "file": "art/b3.png",
+            "ai_generated": true
+          },
+          "host": {
+            "file": "art/host/rig.json",
+            "ai_generated": true
+          }
+        }
+      },
+      {
+        "id": "v04",
+        "headline": "Only *82 fragments* of the machine survive",
+        "claim_ids": [
+          "c06"
+        ],
+        "narration": "Today, eighty two fragments survive. Only about a third of the original.",
+        "visual": {
+          "kind": "photo",
+          "file": "media/mech.jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Mechanism_of_Antikythera%2C_150-100_BC%2C_NAMA%2C_191431.jpg",
+          "source_page": "https://commons.wikimedia.org/wiki/File:Mechanism_of_Antikythera,_150-100_BC,_NAMA,_191431.jpg",
+          "license": "CC BY-SA 4.0",
+          "credit": "Zde",
+          "title": "Fragments of the mechanism, National Archaeological Museum",
+          "motion": "pan_left",
+          "crop": [
+            0,
+            0.03,
+            1,
+            1
+          ]
+        },
+        "print_angle": 2,
+        "min_duration": 7,
+        "illustration": {
+          "background": {
+            "file": "art/b4.png",
+            "ai_generated": true
+          },
+          "host": {
+            "file": "art/host/rig.json",
+            "ai_generated": true
+          }
+        }
+      },
+      {
+        "id": "v05",
+        "headline": "Who built it? *Still unknown*",
+        "claim_ids": [
+          "c16"
+        ],
+        "narration": "So who built it? And where? That remains unknown.",
+        "visual": {
+          "kind": "photo",
+          "file": "media/museum.jpg",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Antikythera_Mechanism_-_National_Archaeological_Museum%2C_Athens_by_Joy_of_Museum.jpg",
+          "source_page": "https://commons.wikimedia.org/wiki/File:Antikythera_Mechanism_-_National_Archaeological_Museum,_Athens_by_Joy_of_Museum.jpg",
+          "license": "CC BY-SA 4.0",
+          "credit": "Joyofmuseums",
+          "title": "The mechanism on display in Athens",
+          "motion": "push_in",
+          "crop": [
+            0.33,
+            0,
+            1,
+            1
+          ]
+        },
+        "print_angle": -1.5,
+        "min_duration": 7,
+        "illustration": {
+          "background": {
+            "file": "art/b5.png",
+            "ai_generated": true
+          },
+          "host": {
+            "file": "art/host/rig.json",
+            "ai_generated": true
+          }
+        }
+      }
+    ],
+    "narrator": {
+      "engine": "kokoro",
+      "voice": "af_heart",
+      "speed": 0.92
+    }
+  }
+}

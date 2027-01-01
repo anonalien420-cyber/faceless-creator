@@ -1,8 +1,9 @@
 name: Daily explainer (approved episode queue)
 
 # What the daily run does now:
-# - Renders the next APPROVED explainer package listed in episodes/queue.txt
-#   with src/explainer.py: 2D cartoon scenes + real archival photos/footage,
+# - Picks the next episode in episodes/queue.txt (scripts/daily_queue.py).
+#   A video the owner has approved is posted as-is, once, from its release.
+#   Otherwise the package is rendered for review with src/explainer.py: 2D cartoon scenes + real archival photos/footage,
 #   Kokoro bm_george narration, karaoke captions, credits and sources.
 # - The fact/rights gate refuses to render unless every narrated scene cites
 #   a claim, KNOWN claims have non-Wikipedia sources, DEBATED claims are
@@ -10,7 +11,8 @@ name: Daily explainer (approved episode queue)
 #   audit.research_approved + audit.script_approved.
 # - Auto-trend mode no longer renders videos. It only proposes topic ideas
 #   (scripts, no video) for a human or research bot to vet into a package.
-# - Nothing is uploaded. The MP4, SRT and description land in the artifact.
+# - Nothing is uploaded unless the UPLOAD_ENABLED variable is 'true', YT_TOKEN
+#   is set and that exact MP4 is approved. The MP4, SRT and description land in the artifact.
 on:
   schedule:
     - cron: "0 12 * * *"  # 12:00 UTC daily
@@ -40,6 +42,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    permissions:
+      contents: write  # marks an episode as posted on its own release; never pushes code
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -63,30 +67,27 @@ jobs:
           # CPU-only torch, pinned kokoro, spacy model for misaki's English G2P.
           pip install --no-cache-dir "torch>=2.2,<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
-          python -m spacy download en_core_web_sm
+          # Direct link: the spaCy CLI fails when its lookup server is down.
+          pip install --no-cache-dir --retries 8 "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
       - name: Cache archival media
         uses: actions/cache@v4
         with:
           path: data/explainer_cache
           key: explainer-media-${{ hashFiles('episodes/**/episode.json') }}
           restore-keys: explainer-media-
-      - name: Render next approved explainer
+      - name: Pick today's episode
         if: ${{ github.event_name == 'schedule' || inputs.mode != 'ideas' }}
         env:
+          GH_TOKEN: ${{ github.token }}
           EPISODE_INPUT: ${{ inputs.episode }}
+        run: python scripts/daily_queue.py select --episode "${EPISODE_INPUT:-}"
+      - name: Render episode for review
+        if: ${{ env.EP_APPROVED == '0' }}
         run: |
           set -euo pipefail
-          EP="${EPISODE_INPUT:-}"
-          if [ -z "$EP" ]; then
-            EP=$(grep -v '^\s*#' episodes/queue.txt | sed '/^\s*$/d' | head -n1 || true)
-          fi
-          if [ -z "$EP" ]; then
-            echo "::notice::Queue is empty, nothing to render today. Add an approved episode id to episodes/queue.txt."
-            echo "EMPTY_QUEUE=1" >> "$GITHUB_ENV"; exit 0
-          fi
-          case "$EP" in episodes/*) DIR="$EP";; *) DIR="episodes/$EP";; esac
+          DIR="$EP_DIR"
           python -m src.explainer "$DIR" --check
-          python -m src.explainer "$DIR" --out "data/explainer/$(basename "$DIR")" --workers 4
+          python -m src.explainer "$DIR" --out "$EP_OUT" --workers 4
       - name: Propose topic ideas (no video)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ideas' }}
         env:
@@ -97,6 +98,13 @@ jobs:
           ARGS=(--skip-video --skip-script-review)
           if [ -n "${NICHE_INPUT:-}" ]; then ARGS+=(--niche "$NICHE_INPUT"); fi
           python -m src.run "${ARGS[@]}"
+      - name: Upload explainer to YouTube (opt-in, scheduled peak window)
+        if: ${{ success() && env.EP_APPROVED == '1' && vars.UPLOAD_ENABLED == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_ENABLED: ${{ vars.UPLOAD_ENABLED }}
+          YT_TOKEN: ${{ secrets.YT_TOKEN }}
+        run: python scripts/upload_explainer.py --episode "$EP_DIR" --out "$EP_OUT" --record-release
       - name: Upload explainer outputs
         if: ${{ success() && env.EMPTY_QUEUE != '1' && (github.event_name == 'schedule' || inputs.mode != 'ideas') }}
         uses: actions/upload-artifact@v4
@@ -109,6 +117,7 @@ jobs:
             data/explainer/**/*.srt
             data/explainer/**/description.md
             data/explainer/**/explainer_report.json
+            data/explainer/**/upload_result.json
       - name: Upload idea outputs
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'ideas' }}
         uses: actions/upload-artifact@v4
