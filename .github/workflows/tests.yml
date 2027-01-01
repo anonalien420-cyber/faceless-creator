@@ -63,7 +63,8 @@ jobs:
           # same environment the daily pipeline narrates in.
           pip install --no-cache-dir "torch>=2.2,<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install --no-cache-dir "kokoro==0.9.4" "soundfile>=0.12.1"
-          python -m spacy download en_core_web_sm
+          # Direct link: the spaCy CLI fails when its lookup server is down.
+          pip install --no-cache-dir --retries 8 "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
       - name: Pre-download Kokoro-82M + smoke-test locked narrator (bm_george)
         run: |
           set -euo pipefail

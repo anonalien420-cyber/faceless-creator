@@ -239,17 +239,12 @@ def upload_thumbnail(youtube, video_id, thumbnail_path, media_cls=None):
         return "failed", str(exc)
 
 
-def upload(video, title, description, privacy, publish_at=None, tags=None, category_id="27",
-           topic="", fmt="", verify=True, process_timeout=300,
-           language="", localizations=None, contains_synthetic=False,
-           thumbnail=""):
+def youtube_credentials():
+    """Return a valid channel-owner login, refreshing it if needed, or stop loudly."""
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from google_auth_oauthlib.flow import InstalledAppFlow
-        from googleapiclient.discovery import build
-        from googleapiclient.errors import HttpError
-        from googleapiclient.http import MediaFileUpload
     except ImportError as exc:
         print(f"ERROR: Google API libraries missing ({exc}). "
               "pip install google-api-python-client google-auth-oauthlib", file=sys.stderr)
@@ -278,6 +273,22 @@ def upload(video, title, description, privacy, publish_at=None, tags=None, categ
             creds = flow.run_local_server(port=0)
         with open("token.json", "w", encoding="utf-8") as fh:
             fh.write(creds.to_json())
+    return creds
+
+
+def upload(video, title, description, privacy, publish_at=None, tags=None, category_id="27",
+           topic="", fmt="", verify=True, process_timeout=300,
+           language="", localizations=None, contains_synthetic=False,
+           thumbnail=""):
+    try:
+        from googleapiclient.discovery import build
+        from googleapiclient.errors import HttpError
+        from googleapiclient.http import MediaFileUpload
+    except ImportError as exc:
+        print(f"ERROR: Google API libraries missing ({exc}). "
+              "pip install google-api-python-client google-auth-oauthlib", file=sys.stderr)
+        raise SystemExit(1) from exc
+    creds = youtube_credentials()
     youtube = build("youtube", "v3", credentials=creds)
     status = {"privacyStatus": privacy}
     if contains_synthetic:

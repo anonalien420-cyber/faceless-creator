@@ -16,13 +16,15 @@ import os
 import sys
 
 try:
-    from src.upload import approval_path_for
+    from scripts import daily_queue
+    from src.upload import approval_path_for, assert_upload_permitted, youtube_credentials
     from src.upload import main as upload_main
 except ImportError:
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if ROOT not in sys.path:
         sys.path.insert(0, ROOT)
-    from src.upload import approval_path_for
+    from scripts import daily_queue
+    from src.upload import approval_path_for, assert_upload_permitted, youtube_credentials
     from src.upload import main as upload_main
 
 THUMBNAIL_CANDIDATES = ("thumbnail.jpg", "thumbnail.png", "cover.jpg", "cover.png")
@@ -40,6 +42,12 @@ def find_thumbnail(out_dir, episode):
         if os.path.exists(candidate):
             return candidate
     return ""
+
+
+def _uses_ai_art(scene):
+    """True if the main visual, painted background or host was AI-made."""
+    layers = [scene.get("visual"), *(scene.get("illustration") or {}).values()]
+    return any(isinstance(layer, dict) and layer.get("ai_generated") for layer in layers)
 
 
 def build_upload_args(episode_dir, out_dir, episode, report, config_path="config.yaml"):
@@ -69,7 +77,7 @@ def build_upload_args(episode_dir, out_dir, episode, report, config_path="config
     if thumb:
         args.extend(["--thumbnail", thumb])
     scenes = exp.get("scenes") or []
-    if any((s.get("visual") or {}).get("ai_generated") for s in scenes):
+    if any(_uses_ai_art(scene) for scene in scenes):
         args.append("--contains-synthetic")
     return args
 
@@ -88,6 +96,8 @@ def main(argv=None):
     parser.add_argument("--episode", required=True, help="Episode directory containing episode.json.")
     parser.add_argument("--out", required=True, help="Explainer output directory.")
     parser.add_argument("--config", default="config.yaml")
+    parser.add_argument("--record-release", action="store_true",
+                        help="Mark the episode on its GitHub release so it is posted only once.")
     args = parser.parse_args(argv)
 
     with open(os.path.join(args.episode, "episode.json"), encoding="utf-8") as fh:
@@ -122,12 +132,17 @@ def main(argv=None):
         report = json.load(fh)
 
     upload_args = build_upload_args(args.episode, args.out, episode, report, args.config)
+    if args.record_release:
+        # Check everything that can be refused before claiming the episode: after
+        # the claim, a failure is treated as "maybe posted" and never retried.
+        assert_upload_permitted(args.episode, video_path=report["video"])
+        youtube_credentials()
+        daily_queue.mark(args.episode, daily_queue.POSTING, {"episode_id": episode_id})
     rc = upload_main(upload_args)
     if rc == 0:
-        msg = (
-            f"Scheduled upload complete for {episode_id}. Remember to remove "
-            f"'{episode_id}' from episodes/queue.txt on main so it is not re-rendered."
-        )
+        if args.record_release:
+            daily_queue.mark(args.episode, daily_queue.POSTED, {"episode_id": episode_id})
+        msg = f"Scheduled upload complete for {episode_id}."
         print(f"::notice::{msg}")
         write_result(args.out, "uploaded", msg, episode_id)
     else:

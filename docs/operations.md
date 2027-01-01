@@ -159,3 +159,17 @@ not repeat itself. Disable with `topic_memory: false`.
 - **QA failed:** read `data/qa_report_*.json`; fix the render and re-run.
   Accuracy failures (history videos) are not auto-fixable — supply verified
   sources and a sourced shock hook.
+
+## Daily posting
+
+1. Render and watch the video: `python -m src.explainer episodes/<id> --out data/explainer/<id>`.
+2. Store that exact file as approved:
+   `python scripts/daily_queue.py approve --episode episodes/<id> --out data/explainer/<id> --approved-by "<name>"`.
+   Commit the new `approval.json` and add the id to `episodes/queue.txt`.
+3. The daily run posts the next approved episode once, as private and scheduled for the
+   next peak window, then marks it on its `episode-<id>` release. Posted ids can stay queued.
+
+Needs the `YT_TOKEN` secret (`scripts/setup_youtube_token.py`) and the repository variable
+`UPLOAD_ENABLED=true`. Set the Google consent screen to **In production**: logins made in
+Testing expire after 7 days. If a run dies mid-upload the episode is not retried; check
+YouTube, then delete `posting.json` from its release only if the video is not there.
