@@ -62,6 +62,11 @@ def parse_retention_report(report):
 
 def _load_credentials():
     """Load an OAuth token with the analytics scope, or None."""
+    try:
+        from src.upload import _materialize_token_from_secret
+    except ImportError:
+        from upload import _materialize_token_from_secret
+    _materialize_token_from_secret()
     if not os.path.exists("token.json"):
         return None
     try:

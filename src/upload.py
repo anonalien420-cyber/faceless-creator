@@ -40,7 +40,7 @@ except ImportError:
 
 
 def plan(video, title, description, privacy, publish_at=None, category_id="27",
-         language="", localizations=None, contains_synthetic=False):
+         language="", localizations=None, contains_synthetic=False, thumbnail=""):
     # Match what upload() actually does: scheduled publishing forces private,
     # so the dry run must not advertise "unlisted + publishAt".
     if publish_at:
@@ -58,6 +58,8 @@ def plan(video, title, description, privacy, publish_at=None, category_id="27",
     # Set only when a reconstructed/AI visual is actually in the video.
     if contains_synthetic:
         out["containsSyntheticMedia"] = True
+    if thumbnail:
+        out["thumbnail"] = thumbnail
     return out
 
 
@@ -210,9 +212,37 @@ def record_upload_feedback(entry, path="data/upload_feedback.json"):
     return entry
 
 
+def upload_thumbnail(youtube, video_id, thumbnail_path, media_cls=None):
+    """Attach a custom thumbnail image to an uploaded YouTube video.
+
+    Fails soft on API/permission errors (for example, channels not yet
+    verified for custom thumbnails) so an already-uploaded video is not
+    reported as failed. Returns (status, detail).
+    """
+    if not thumbnail_path:
+        return "skipped", "no thumbnail provided"
+    if not os.path.exists(thumbnail_path):
+        print(f"WARNING: thumbnail not found: {thumbnail_path}", file=sys.stderr)
+        return "skipped", f"thumbnail not found: {thumbnail_path}"
+    if media_cls is None:
+        from googleapiclient.http import MediaFileUpload
+        media_cls = MediaFileUpload
+    try:
+        youtube.thumbnails().set(
+            videoId=video_id,
+            media_body=media_cls(thumbnail_path),
+        ).execute()
+        print(f"Uploaded thumbnail: {thumbnail_path}")
+        return "uploaded", thumbnail_path
+    except Exception as exc:  # noqa: BLE001 — video already uploaded
+        print(f"WARNING: thumbnail upload failed ({exc}).", file=sys.stderr)
+        return "failed", str(exc)
+
+
 def upload(video, title, description, privacy, publish_at=None, tags=None, category_id="27",
            topic="", fmt="", verify=True, process_timeout=300,
-           language="", localizations=None, contains_synthetic=False):
+           language="", localizations=None, contains_synthetic=False,
+           thumbnail=""):
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
@@ -317,12 +347,17 @@ def upload(video, title, description, privacy, publish_at=None, tags=None, categ
     if verify and video_id:
         state, detail = verify_processed(youtube, video_id, timeout=process_timeout)
         print(f"Upload processing: {state} ({detail})")
+    thumb_status, thumb_detail = ("skipped", "no thumbnail provided")
+    if video_id and thumbnail:
+        thumb_status, thumb_detail = upload_thumbnail(youtube, video_id, thumbnail)
     record_upload_feedback({
         "video_id": video_id,
         "url": f"https://www.youtube.com/watch?v={video_id}" if video_id else "",
         "title": title, "topic": topic, "format": fmt,
         "privacy": status.get("privacyStatus"), "publish_at": publish_at,
         "upload_status": state, "detail": detail,
+        "thumbnail": thumbnail, "thumbnail_status": thumb_status,
+        "thumbnail_detail": thumb_detail,
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     })
     return video_id
@@ -356,6 +391,8 @@ def main(argv=None):
                         help="Episode package directory; upload requires <dir>/approval.json.")
     parser.add_argument("--contains-synthetic", action="store_true",
                         help="Set YouTube status.containsSyntheticMedia (AI/reconstructed visuals).")
+    parser.add_argument("--thumbnail", default="",
+                        help="Optional custom thumbnail image path (JPEG/PNG).")
     args = parser.parse_args(argv)
     config = load_config(args.config)
     category_id = str(config.get("youtube_category_id", "27") or "27")
@@ -390,7 +427,8 @@ def main(argv=None):
         print(json.dumps(plan(args.video, args.title, args.description, privacy,
                               publish_at=publish_at, category_id=category_id,
                               language=language, localizations=localizations,
-                              contains_synthetic=args.contains_synthetic), indent=2))
+                              contains_synthetic=args.contains_synthetic,
+                              thumbnail=args.thumbnail), indent=2))
         return 0
     assert_upload_permitted(args.episode_dir, video_path=args.video)
     tags = [t.strip() for t in args.tags.split(",") if t.strip()] or None
@@ -400,7 +438,8 @@ def main(argv=None):
            verify=bool(config.get("verify_upload", True)),
            process_timeout=int(config.get("upload_process_timeout", 300) or 300),
            language=language, localizations=localizations,
-           contains_synthetic=args.contains_synthetic)
+           contains_synthetic=args.contains_synthetic,
+           thumbnail=args.thumbnail)
     return 0
 
 
